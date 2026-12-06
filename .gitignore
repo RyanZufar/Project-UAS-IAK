@@ -1,0 +1,16 @@
+# Rahasia dan data lokal (jangan pernah di-upload)
+config.json
+*.db
+*.db-journal
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editor dan sistem operasi
+.vscode/
+.idea/
+desktop.ini

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
+{% block judul %}Penilaian Kinerja (KPI){% endblock %}
+{% block subjudul %}Nilai akhir = 40% tugas + 30% kehadiran + 30% atasan bila punya tugas yang bisa dinilai, selain itu 50% kehadiran + 50% atasan. Nilai ≥ 90 mendapat bonus 10% gaji pokok, 75–89 mendapat 5%.{% endblock %}
+{% block aksi_kepala %}
+<form class="baris" method="get">
+  <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8"></label>
+  <button class="kedua">Tampilkan</button>
+</form>
+{% endblock %}
+{% block isi %}
+{% set dinilai = hasil.baris|selectattr('dinilai')|list %}
+{% set tersimpan = nilai|selectattr(1)|list|length %}
+<div class="statistik">
+  {{ statistik('Karyawan dinilai', dinilai|length, 'karyawan', 'hijau', ((hasil.baris|length) - (dinilai|length)) ~ ' tidak dinilai' if hasil.baris else 'KPI belum dihitung') }}
+  {{ statistik('Rata-rata nilai', ('%.2f'|format((dinilai|sum(attribute='nilai_akhir')) / (dinilai|length)))|replace('.', ',') if dinilai else '-', 'kpi', 'ungu', 'dari karyawan yang dinilai') }}
+  {{ statistik('Sangat baik', dinilai|selectattr('kategori', 'equalto', 'sangat_baik')|list|length, 'bintang', 'kuning', (dinilai|selectattr('kategori', 'equalto', 'baik')|list|length) ~ ' baik') }}
+  {{ statistik('Total bonus', (hasil.baris|sum(attribute='bonus'))|rupiah, 'uang', 'biru', 'masuk ke penggajian ' ~ periode) }}
+</div>
+
+<div class="kartu">
+  <div class="langkah">
+    <div class="{{ 'selesai' if tersimpan else 'sekarang' }}"><span class="bulat">{{ ikon('centang', 14) if tersimpan else '1' }}</span><span><b>Nilai atasan</b><small>{{ tersimpan }} dari {{ nilai|length }} tersimpan</small></span></div>
+    <div class="{{ 'selesai' if hasil.dihitung_pada else ('sekarang' if tersimpan else '') }}"><span class="bulat">{{ ikon('centang', 14) if hasil.dihitung_pada else '2' }}</span><span><b>Hitung KPI</b><small>{{ hasil.dihitung_pada or 'belum dihitung' }}</small></span></div>
+    <div class="{{ 'selesai' if hasil.terkunci else ('sekarang' if hasil.dihitung_pada else '') }}"><span class="bulat">{{ ikon('centang', 14) if hasil.terkunci else '3' }}</span><span><b>Penggajian</b><small>{{ 'gaji sudah dikirim' if hasil.terkunci else 'bonus dipakai Hitung gaji' }}</small></span></div>
+  </div>
+  {% if hasil.terkunci %}<div class="peringatan-kunci" style="margin-top:16px">{{ ikon('peringatan') }} Gaji periode {{ periode }} sudah dikirim ke Keuangan, jadi KPI periode ini dikunci.</div>{% endif %}
+</div>
+
+<div class="grid-3-2">
+  <div class="kartu rapat">
+    <form method="post" action="{{ url_for('web.simpan_nilai_atasan', periode=periode) }}">
+      <div class="kartu-kepala">
+        <h2 class="judul-kartu">{{ ikon('bintang') }} 1 · Nilai atasan</h2>
+        <button class="kecil" {{ 'disabled' if hasil.terkunci }}>{{ ikon('centang', 14) }} Simpan nilai atasan</button>
+      </div>
+      <div class="gulir" style="max-height:520px;overflow-y:auto">
+        <table>
+          <thead><tr><th>Karyawan</th><th>Divisi</th><th>Status</th><th>Skor (1–5)</th></tr></thead>
+          <tbody>
+          {% for k, skor in nilai %}
+            <tr>
+              <td><div class="orang">{{ avatar(k.nama, True) }}<div><b>{{ k.nama }}</b><small>{{ k.karyawan_id }}</small></div></div></td>
+              <td><span class="chip divisi">{{ k.divisi_id }}</span></td>
+              <td>{{ lencana(k.status) }}</td>
+              <td>
+                <select class="kecil" name="skor_{{ k.karyawan_id }}" {{ 'disabled' if hasil.terkunci }}>
+                  {% for s in range(1, 6) %}<option value="{{ s }}" {{ 'selected' if (skor or 3) == s }}>{{ s }}</option>{% endfor %}
+                </select>
+                {% if not skor %}<span class="redup kecil">belum disimpan</span>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </form>
+  </div>
+
+  <div class="kartu">
+    <h2 class="judul-kartu">{{ ikon('petir') }} 2 · Hitung KPI</h2>
+    <p class="petunjuk" style="margin:6px 0 16px">Menghitung T (tugas tepat tenggat), K (kehadiran), dan A (skor atasan × 20) untuk setiap karyawan periode {{ periode }}.
+    Menghitung ulang membatalkan hasil Hitung gaji yang belum dikirim.</p>
+    <form method="post" action="{{ url_for('web.hitung_kpi', periode=periode) }}">
+      <button class="ungu penuh" {{ 'disabled' if hasil.terkunci }}>{{ ikon('petir', 16) }} Hitung KPI {{ periode }}</button>
+    </form>
+    <div class="saluran" style="margin-top:18px">
+      <span>T · tugas <b>40%</b></span><span>K · hadir <b>30%</b></span><span>A · atasan <b>30%</b></span>
+    </div>
+    <div class="saluran">
+      <span>Tanpa tugas: K <b>50%</b> + A <b>50%</b></span>
+    </div>
+    {% if hasil.dihitung_pada %}
+    <p class="petunjuk">Lanjut ke <a href="{{ url_for('web.penggajian', periode=periode) }}">Penggajian {{ ikon('panah', 14) }}</a></p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="kartu rapat">
+  <div class="kartu-kepala"><h2 class="judul-kartu">{{ ikon('kpi') }} Hasil KPI {{ periode }}</h2></div>
+  {% if hasil.baris %}
+  <div class="gulir">
+    <table>
+      <thead><tr><th>Karyawan</th><th class="angka">Tugas</th><th class="angka">T</th><th class="angka">K</th><th class="angka">A</th><th>Nilai akhir</th><th>Kategori</th><th class="angka">Bonus</th><th>Catatan</th></tr></thead>
+      <tbody>
+      {% for b in hasil.baris %}
+        {% set warna = {'sangat_baik': '', 'baik': '', 'cukup': 'kuning', 'kurang': 'merah'}.get(b.kategori, 'kuning') %}
+        <tr>
+          <td><div class="orang">{{ avatar(b.nama, True) }}<div><b>{{ b.nama }}</b><small>{{ b.karyawan_id }} · {{ b.divisi_id }}</small></div></div></td>
+          <td class="angka">{{ b.tugas_dinilai }}</td>
+          <td class="angka">{{ b.nilai_t|angka }}</td>
+          <td class="angka">{{ b.nilai_k|angka }}</td>
+          <td class="angka">{{ b.nilai_a|angka }}</td>
+          <td>{% if b.dinilai %}<div class="nilai-batang"><b>{{ b.nilai_akhir|angka }}</b><div class="batang {{ warna }}"><span style="width: {{ b.nilai_akhir }}%"></span></div></div>{% else %}<span class="redup">-</span>{% endif %}</td>
+          <td>{{ lencana(b.kategori, label_kategori[b.kategori]) }}</td>
+          <td class="angka">{{ b.bonus|rupiah }}{% if b.persen_bonus %}<div class="redup kecil">{{ b.persen_bonus }}% gaji pokok</div>{% endif %}</td>
+          <td class="redup kecil" style="min-width:200px">{{ b.catatan }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ kosong('KPI belum dihitung', 'Simpan nilai atasan, lalu tekan Hitung KPI untuk melihat nilai setiap karyawan.') }}
+  {% endif %}
+</div>
+{% endblock %}

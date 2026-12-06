@@ -1,0 +1,292 @@
+{
+  "divisi": [
+    {
+      "divisi_id": "ENG",
+      "nama": "Engineering"
+    },
+    {
+      "divisi_id": "KUR",
+      "nama": "Kurasi Konten"
+    },
+    {
+      "divisi_id": "LIS",
+      "nama": "Lisensi Konten"
+    },
+    {
+      "divisi_id": "SUP",
+      "nama": "Customer Support"
+    },
+    {
+      "divisi_id": "MKT",
+      "nama": "Marketing"
+    },
+    {
+      "divisi_id": "FIN",
+      "nama": "Keuangan"
+    },
+    {
+      "divisi_id": "HR",
+      "nama": "Human Resource"
+    }
+  ],
+  "karyawan": [
+    {
+      "karyawan_id": "EMP-001",
+      "nama": "Arif Setiawan",
+      "divisi_id": "ENG",
+      "jabatan": "Engineering Manager",
+      "gaji_pokok": 25000000,
+      "tunjangan": 2500000,
+      "tanggal_masuk": "2024-11-01",
+      "email": "arif@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-002",
+      "nama": "Bagas Wicaksono",
+      "divisi_id": "ENG",
+      "jabatan": "Backend Engineer",
+      "gaji_pokok": 16000000,
+      "tunjangan": 1600000,
+      "tanggal_masuk": "2024-03-01",
+      "email": "bagas@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-003",
+      "nama": "Clara Anggraini",
+      "divisi_id": "ENG",
+      "jabatan": "Backend Engineer",
+      "gaji_pokok": 15500000,
+      "tunjangan": 1550000,
+      "tanggal_masuk": "2022-06-01",
+      "email": "clara@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-004",
+      "nama": "Dani Firmansyah",
+      "divisi_id": "ENG",
+      "jabatan": "Mobile Engineer",
+      "gaji_pokok": 15000000,
+      "tunjangan": 1500000,
+      "tanggal_masuk": "2025-12-01",
+      "email": "dani@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-005",
+      "nama": "Evi Marlina",
+      "divisi_id": "ENG",
+      "jabatan": "Data Engineer",
+      "gaji_pokok": 16500000,
+      "tunjangan": 1650000,
+      "tanggal_masuk": "2023-09-01",
+      "email": "evi@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-006",
+      "nama": "Fikri Ramadhan",
+      "divisi_id": "ENG",
+      "jabatan": "QA Engineer",
+      "gaji_pokok": 11000000,
+      "tunjangan": 1100000,
+      "tanggal_masuk": "2023-08-01",
+      "email": "fikri@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-007",
+      "nama": "Gita Permata",
+      "divisi_id": "KUR",
+      "jabatan": "Lead Kurator",
+      "gaji_pokok": 14000000,
+      "tunjangan": 1400000,
+      "tanggal_masuk": "2023-10-01",
+      "email": "gita@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-008",
+      "nama": "Hendra Gunawan",
+      "divisi_id": "KUR",
+      "jabatan": "Kurator Musik",
+      "gaji_pokok": 9500000,
+      "tunjangan": 950000,
+      "tanggal_masuk": "2024-02-01",
+      "email": "hendra@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-009",
+      "nama": "Intan Sari",
+      "divisi_id": "KUR",
+      "jabatan": "Kurator Musik",
+      "gaji_pokok": 9000000,
+      "tunjangan": 900000,
+      "tanggal_masuk": "2025-11-01",
+      "email": "intan@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-010",
+      "nama": "Kartika Dewi",
+      "divisi_id": "LIS",
+      "jabatan": "Licensing Specialist",
+      "gaji_pokok": 11000000,
+      "tunjangan": 1100000,
+      "tanggal_masuk": "2023-03-01",
+      "email": "kartika@spotify-sim.contoh.id",
+      "status": "cuti"
+    },
+    {
+      "karyawan_id": "EMP-011",
+      "nama": "Dimas Pratama",
+      "divisi_id": "LIS",
+      "jabatan": "Licensing Specialist",
+      "gaji_pokok": 11500000,
+      "tunjangan": 1150000,
+      "tanggal_masuk": "2024-09-01",
+      "email": "dimas@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-012",
+      "nama": "Jihan Maharani",
+      "divisi_id": "LIS",
+      "jabatan": "Licensing Manager",
+      "gaji_pokok": 18000000,
+      "tunjangan": 1800000,
+      "tanggal_masuk": "2025-07-01",
+      "email": "jihan@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-013",
+      "nama": "Lukman Hakim",
+      "divisi_id": "SUP",
+      "jabatan": "Support Lead",
+      "gaji_pokok": 10500000,
+      "tunjangan": 1050000,
+      "tanggal_masuk": "2023-09-01",
+      "email": "lukman@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-014",
+      "nama": "Mega Puspita",
+      "divisi_id": "SUP",
+      "jabatan": "Support Agent",
+      "gaji_pokok": 7000000,
+      "tunjangan": 700000,
+      "tanggal_masuk": "2023-07-01",
+      "email": "mega@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-015",
+      "nama": "Nico Halim",
+      "divisi_id": "SUP",
+      "jabatan": "Support Agent",
+      "gaji_pokok": 7000000,
+      "tunjangan": 700000,
+      "tanggal_masuk": "2022-02-01",
+      "email": "nico@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-016",
+      "nama": "Olivia Tan",
+      "divisi_id": "SUP",
+      "jabatan": "Support Agent",
+      "gaji_pokok": 6800000,
+      "tunjangan": 680000,
+      "tanggal_masuk": "2025-02-01",
+      "email": "olivia@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-017",
+      "nama": "Panji Nugraha",
+      "divisi_id": "MKT",
+      "jabatan": "Marketing Manager",
+      "gaji_pokok": 17000000,
+      "tunjangan": 1700000,
+      "tanggal_masuk": "2022-06-01",
+      "email": "panji@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-018",
+      "nama": "Qori Amalia",
+      "divisi_id": "MKT",
+      "jabatan": "Growth Specialist",
+      "gaji_pokok": 10000000,
+      "tunjangan": 1000000,
+      "tanggal_masuk": "2024-01-01",
+      "email": "qori@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-019",
+      "nama": "Reza Mahardika",
+      "divisi_id": "FIN",
+      "jabatan": "Finance Manager",
+      "gaji_pokok": 18500000,
+      "tunjangan": 1850000,
+      "tanggal_masuk": "2022-09-01",
+      "email": "reza@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-020",
+      "nama": "Salsa Nabila",
+      "divisi_id": "FIN",
+      "jabatan": "Accountant",
+      "gaji_pokok": 10000000,
+      "tunjangan": 1000000,
+      "tanggal_masuk": "2025-06-01",
+      "email": "salsa@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-021",
+      "nama": "Teguh Prasetyo",
+      "divisi_id": "HR",
+      "jabatan": "HR Manager",
+      "gaji_pokok": 16000000,
+      "tunjangan": 1600000,
+      "tanggal_masuk": "2024-08-01",
+      "email": "teguh@spotify-sim.contoh.id",
+      "status": "aktif"
+    },
+    {
+      "karyawan_id": "EMP-022",
+      "nama": "Ulfa Rahmawati",
+      "divisi_id": "HR",
+      "jabatan": "HR Generalist",
+      "gaji_pokok": 9000000,
+      "tunjangan": 900000,
+      "tanggal_masuk": "2024-02-01",
+      "email": "ulfa@spotify-sim.contoh.id",
+      "status": "aktif"
+    }
+  ],
+  "aturan_gaji": "gaji bulanan = gaji_pokok + tunjangan (semua karyawan, termasuk yang cuti)",
+  "aturan_penugasan": "POST /v1/tugas: pilih karyawan divisi tsb yang status=aktif dengan tugas belum selesai paling sedikit; kalau seri, ambil karyawan_id terkecil",
+  "perkiraan_penggajian": {
+    "periode": "2026-12",
+    "jumlah_karyawan": 22,
+    "jumlah": 312180000,
+    "rincian_divisi": {
+      "ENG": 108900000,
+      "KUR": 35750000,
+      "LIS": 44550000,
+      "SUP": 34430000,
+      "MKT": 29700000,
+      "FIN": 31350000,
+      "HR": 27500000
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
+{% block judul %}Tugas{% endblock %}
+{% block subjudul %}Tugas masuk dari CRM (divisi SUP) dan SCM (divisi LIS) lewat <span class="kode">POST /v1/tugas</span>. HRM otomatis memilih karyawan aktif dengan tugas terbuka paling sedikit; kalau seri, ID terkecil.{% endblock %}
+{% block isi %}
+{% set baru = tugas|selectattr('status', 'equalto', 'baru')|list|length %}
+{% set dikerjakan = tugas|selectattr('status', 'equalto', 'dikerjakan')|list|length %}
+{% set selesai = tugas|selectattr('status', 'equalto', 'selesai')|list|length %}
+{% set dari_crm = tugas|selectattr('dari', 'equalto', 'crm')|list|length %}
+<div class="statistik">
+  {{ statistik('Total tugas', tugas|length, 'tugas', 'hijau', dari_crm ~ ' dari CRM · ' ~ (tugas|length - dari_crm) ~ ' dari SCM') }}
+  {{ statistik('Baru', baru, 'tambah', 'biru', 'menunggu dikerjakan') }}
+  {{ statistik('Dikerjakan', dikerjakan, 'jam', 'kuning', 'sedang berjalan') }}
+  {{ statistik('Selesai', selesai, 'cek', 'ungu', 'tercatat untuk KPI') }}
+</div>
+
+<div class="kartu rapat">
+  <div class="kartu-kepala">
+    <h2 class="judul-kartu">{{ ikon('tugas') }} Daftar tugas masuk</h2>
+    <span class="redup kecil">Status hanya bisa maju: baru → dikerjakan → selesai</span>
+  </div>
+  {% if tugas %}
+  <div class="gulir">
+    <table>
+      <thead><tr><th>Tugas</th><th>Asal</th><th>Judul</th><th>Karyawan ditunjuk</th><th>Tenggat</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>
+      {% for t in tugas %}
+        <tr>
+          <td><b class="kode">{{ t.tugas_id }}</b><div class="redup kode">{{ t.ref }}</div></td>
+          <td><span class="chip {{ t.dari }}">{{ t.dari|upper }}</span> <span class="chip divisi">{{ t.divisi_id }}</span></td>
+          <td style="min-width:220px">{{ t.judul }}</td>
+          <td><div class="orang">{{ avatar(t.nama_karyawan, True) }}<div><b>{{ t.nama_karyawan }}</b><small>{{ t.karyawan_id }}</small></div></div></td>
+          <td class="nowrap">{{ t.tenggat }}</td>
+          <td>{{ lencana(t.status) }}{% if t.waktu_selesai %}<div class="redup kecil">{{ t.waktu_selesai }}</div>{% endif %}</td>
+          <td>
+            {% if t.status != 'selesai' %}
+            <form class="sebaris" method="post" action="{{ url_for('web.majukan_tugas', tugas_id=t.tugas_id) }}">
+              {% if t.status == 'baru' %}
+                <button class="kecil kedua">{{ ikon('panah', 14) }} Mulai kerjakan</button>
+              {% else %}
+                <button class="kecil">{{ ikon('centang', 14) }} Tandai selesai</button>
+              {% endif %}
+            </form>
+            {% else %}<span class="redup kecil">—</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ kosong('Belum ada tugas masuk', 'Tugas akan muncul di sini ketika CRM mengeskalasi tiket keluhan atau SCM menugaskan tim lisensi untuk kontrak yang hampir habis.') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{
+  "port": 5003,
+  "database": "hrm.db",
+  "seed": "seed/hrm.json",
+  "periode_demo": "2026-12",
+  "tanggal_hari_ini": null,
+  "cek_dari_sesuai_token": true,
+  "timeout_detik": 10,
+  "timeout_health_detik": 3,
+  "secret_key_flask": "ganti-dengan-string-acak",
+  "akun_web": { "username": "admin", "password_hash": null },
+  "client_secrets": {
+    "crm": "ganti-secret-untuk-crm",
+    "scm": "ganti-secret-untuk-scm",
+    "keuangan": "ganti-secret-untuk-keuangan",
+    "demo": "ganti-secret-untuk-demo"
+  },
+  "sistem_lain": {
+    "crm": { "base_url": "http://localhost:5001" },
+    "scm": { "base_url": "http://localhost:5002" },
+    "keuangan": {
+      "base_url": "http://localhost:5004",
+      "client_id": "hrm",
+      "client_secret": "isi-secret-yang-diberikan-keuangan"
+    }
+  }
+}

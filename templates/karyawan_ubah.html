@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_ui.html" import ikon, lencana, avatar %}
+{% block judul %}Ubah data karyawan{% endblock %}
+{% block subjudul %}<a href="{{ url_for('web.karyawan') }}">Karyawan</a> / {{ k.karyawan_id }}{% endblock %}
+{% block isi %}
+<div class="kartu">
+  <div class="orang" style="margin-bottom:18px">
+    {{ avatar(k.nama) }}
+    <div><b style="font-size:16px">{{ k.nama }}</b><small>{{ k.karyawan_id }} · {{ k.jabatan }} · {{ k.divisi_id }}</small></div>
+    <div style="margin-left:auto">{{ lencana(k.status) }}</div>
+  </div>
+  <form class="kisi" method="post" action="{{ url_for('web.ubah_karyawan', karyawan_id=k.karyawan_id) }}">
+    <label>Nama <input name="nama" value="{{ k.nama }}" required></label>
+    <label>Divisi
+      <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}" {{ 'selected' if d.divisi_id == k.divisi_id }}>{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
+    </label>
+    <label>Jabatan <input name="jabatan" value="{{ k.jabatan }}" required></label>
+    <label>Email <input name="email" type="email" value="{{ k.email }}" required></label>
+    <label>Tanggal masuk <input name="tanggal_masuk" type="date" value="{{ k.tanggal_masuk }}" required></label>
+    <label>Gaji pokok <input name="gaji_pokok" value="{{ k.gaji_pokok }}" inputmode="numeric" required></label>
+    <label>Tunjangan <input name="tunjangan" value="{{ k.tunjangan }}" inputmode="numeric" required></label>
+    <label>Status
+      <select name="status" {{ 'disabled' if k.status == 'keluar' }}>
+        {% for s in ['aktif', 'cuti', 'keluar'] %}<option {{ 'selected' if s == k.status }}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    {% if k.status == 'keluar' %}<input type="hidden" name="status" value="keluar">{% endif %}
+    <div class="deret-tombol">
+      <button>{{ ikon('centang', 16) }} Simpan</button>
+      <a class="tombol kedua" href="{{ url_for('web.karyawan') }}">Batal</a>
+    </div>
+  </form>
+  <p class="petunjuk">Status keluar bersifat final dan mengisi tanggal keluar otomatis. Status cuti hanya bisa dipilih bila sudah ada
+  catatan cuti yang mencakup hari ini; cara termudah memakai tombol <b>Mulai cuti</b> di halaman Absensi &amp; Cuti.
+  Kembali dari cuti ke aktif memendekkan catatan cuti yang sedang berjalan sampai kemarin.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,98 @@
+# Program HRM
+
+Server REST, basis data, dan tampilan web modul HRM (Kelompok 10) untuk final project IAK 2026.
+Teknologi: Python 3.11, Flask, SQLite, Jinja2, Requests.
+
+## Menjalankan
+
+```powershell
+python -m pip install -r requirements.txt
+python app.py
+```
+
+- Tampilan: http://localhost:5003
+- Saat pertama kali dijalankan, `config.json` dibuat otomatis dari `config.contoh.json` dengan secret acak untuk client `crm`, `scm`, `keuangan`, dan `demo`.
+- Bagikan tiap secret secara pribadi ke kelompok yang bersangkutan, jangan di grup umum.
+- Isi `sistem_lain.keuangan.client_secret` dengan secret yang diberikan Keuangan untuk client `hrm`.
+- Isi juga `base_url` CRM, SCM, dan Keuangan dengan alamat ngrok mereka.
+- Basis data `hrm.db` dibuat otomatis dan diisi dari `seed/hrm.json` bila masih kosong. File itu salinan bagian HRM dari seed bersama kelompok; kalau seed bersama berubah, salin ulang ke sini.
+- `config.json` dan `hrm.db` tidak ikut di-upload ke GitHub (lihat `.gitignore`), jadi tiap orang punya secret dan database sendiri.
+
+### Login tampilan web
+
+Halaman web HRM butuh login. Endpoint `/v1/...` untuk CRM, SCM, dan Keuangan **tidak** butuh login; mereka tetap memakai token Bearer, jadi kontrak API tidak berubah.
+
+- Saat server pertama kali dijalankan tanpa akun web, akun `admin` dibuat dengan password acak. Password itu **dicetak sekali di terminal**.
+- Password disimpan sebagai hash di `config.json` (`akun_web.password_hash`), bukan teks asli.
+- Untuk mengganti username atau password, jalankan perintah berikut, lalu restart server:
+
+```powershell
+python atur_password.py
+```
+
+- Setelah 5 kali gagal berturut-turut, login dikunci 60 detik.
+- Sesi login berlaku 8 jam. Tombol **Keluar** ada di bagian bawah sidebar.
+
+### Membuka lewat ngrok
+
+```powershell
+ngrok http --domain=<domain-statis-hrm>.ngrok-free.app 5003
+```
+
+### Menguji tanpa kelompok lain (mock)
+
+Jalankan mock Keuangan. Pengaturannya dibaca dari `config.json` HRM:
+
+```powershell
+python mock_keuangan.py
+```
+
+Buka http://localhost:5004 untuk tombol **Bayar gaji**. Tombol itu memanggil `PUT /v1/penggajian/{id}/status` di HRM. Untuk mensimulasikan Keuangan mati, hentikan mock dengan Ctrl+C.
+
+Simulasi CRM/SCM mengirim tugas:
+
+```powershell
+python simulasi_crm_scm.py scm "Negosiasi perpanjangan kontrak LIC-003 (Kolektif Indie)" --ref LIC-003-2026-12
+```
+
+```powershell
+python simulasi_crm_scm.py crm "Eskalasi tiket TIK-0004: lagu tidak bisa diputar" --ref TIK-0004
+```
+
+### Uji otomatis
+
+```powershell
+python -m unittest -v
+```
+
+## Isi folder
+
+| File | Isi |
+|---|---|
+| `app.py` | Membuat aplikasi Flask, error JSON untuk `/v1` |
+| `api.py` | Endpoint kontrak GD: token, health, karyawan, tugas, status penggajian, reset demo |
+| `web.py`, `templates/`, `static/` | Tampilan: Rekrutmen, Karyawan, Absensi & Cuti, Tugas, KPI, Penggajian, lampu koneksi, log API |
+| `layanan/` | Logika bisnis: `tugas`, `kpi`, `penggajian`, `rekrutmen`, `karyawan` |
+| `klien.py` | Client ke Keuangan (token, ulang saat 401, 502 saat gagal terhubung) dan cek health |
+| `db.py` | Skema SQLite, seed, reset |
+| `seed/hrm.json` | Data awal: divisi dan karyawan |
+| `auth.py` | Token Bearer 15 menit untuk API |
+| `auth_web.py`, `atur_password.py` | Login tampilan web dan penggantian password |
+| `log_api.py` | Panel log API |
+| `mock_keuangan.py`, `simulasi_crm_scm.py` | Pengganti sementara sistem lain |
+| `tests/test_hrm.py` | Uji otomatis seluruh alur |
+
+## Endpoint untuk kelompok lain
+
+| Endpoint | Pemanggil | Keterangan |
+|---|---|---|
+| `POST /oauth/token` | crm, scm, keuangan, demo | Body `client_id`, `client_secret`. Respons `{"access_token", "token_type": "Bearer", "expires_in": 900}` |
+| `GET /v1/health` | semua | Tanpa token |
+| `GET /v1/karyawan?divisi=&status=` | CRM, SCM | Larik karyawan tanpa data gaji |
+| `GET /v1/karyawan/{id}` | semua | Satu karyawan, 404 bila tidak ada |
+| `POST /v1/tugas` | CRM, SCM | Body `ref`, `dari`, `divisi`, `tenggat`, `judul`. 201 berisi petugas. 409 bila ref ganda (respons memuat `tugas_id`) |
+| `GET /v1/tugas/{id}` | CRM, SCM | Status tugas |
+| `PUT /v1/penggajian/{id}/status` | Keuangan | Body `{"status": "dibayar", "dibayar_pada": "YYYY-MM-DD"}`. Idempoten |
+| `POST /v1/demo/reset` | demo | Hapus transaksi, muat ulang seed |
+
+HRM memanggil Keuangan: `POST /oauth/token`, `POST /v1/penggajian`, `GET /v1/laporan/laba-rugi?periode=`, `GET /v1/health`.

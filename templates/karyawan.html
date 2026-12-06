@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_ui.html" import ikon, lencana, avatar, statistik %}
+{% block judul %}Karyawan dan Divisi{% endblock %}
+{% block subjudul %}Data karyawan milik HRM. CRM dan SCM membacanya lewat <span class="kode">GET /v1/karyawan</span> tanpa data gaji.{% endblock %}
+{% block isi %}
+{% set aktif = karyawan|selectattr('status', 'equalto', 'aktif')|list|length %}
+{% set cuti = karyawan|selectattr('status', 'equalto', 'cuti')|list|length %}
+{% set keluar = karyawan|selectattr('status', 'equalto', 'keluar')|list|length %}
+<div class="statistik">
+  {{ statistik('Karyawan' ~ (' ' ~ divisi_pilih if divisi_pilih else ''), karyawan|length, 'karyawan', 'hijau', (divisi|length) ~ ' divisi di perusahaan') }}
+  {{ statistik('Aktif', aktif, 'cek', 'biru', 'bisa menerima tugas') }}
+  {{ statistik('Cuti', cuti, 'jam', 'kuning', 'dilewati saat pembagian tugas') }}
+  {{ statistik('Keluar', keluar, 'silang', 'merah', 'status final') }}
+</div>
+
+<div class="kartu rapat">
+  <div class="kartu-kepala">
+    <div class="tab">
+      <a href="{{ url_for('web.karyawan') }}" class="{{ 'aktif' if not divisi_pilih }}">Semua</a>
+      {% for d in divisi %}<a href="{{ url_for('web.karyawan', divisi=d.divisi_id) }}" class="{{ 'aktif' if d.divisi_id == divisi_pilih }}" title="{{ d.nama }}">{{ d.divisi_id }}</a>{% endfor %}
+    </div>
+  </div>
+  <div class="gulir">
+    <table>
+      <thead><tr><th>Karyawan</th><th>Divisi</th><th>Jabatan</th><th>Status</th><th>Masuk</th><th class="angka">Gaji pokok</th><th class="angka">Tunjangan</th><th></th></tr></thead>
+      <tbody>
+      {% for k in karyawan %}
+        <tr>
+          <td><div class="orang">{{ avatar(k.nama) }}<div><b>{{ k.nama }}</b><small>{{ k.karyawan_id }} · {{ k.email }}</small></div></div></td>
+          <td><span class="chip divisi">{{ k.divisi_id }}</span><div class="redup kecil">{{ k.nama_divisi }}</div></td>
+          <td>{{ k.jabatan }}</td>
+          <td>{{ lencana(k.status) }}{% if k.tanggal_keluar %}<div class="redup kecil">sejak {{ k.tanggal_keluar }}</div>{% endif %}</td>
+          <td class="redup">{{ k.tanggal_masuk }}</td>
+          <td class="angka">{{ k.gaji_pokok|rupiah }}</td>
+          <td class="angka redup">{{ k.tunjangan|rupiah }}</td>
+          <td><a class="tombol kecil kedua" href="{{ url_for('web.ubah_karyawan_form', karyawan_id=k.karyawan_id) }}">{{ ikon('ubah', 14) }} Ubah</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="kartu">
+  <h2 class="judul-kartu">{{ ikon('tambah_orang') }} Tambah karyawan</h2>
+  <p class="petunjuk" style="margin:4px 0 16px">ID dibuat otomatis (EMP berikutnya) dan karyawan baru berstatus aktif. Uang ditulis dalam rupiah bulat. Karyawan dari rekrutmen dibuat lewat halaman Rekrutmen; cuti dimulai lewat halaman Absensi &amp; Cuti.</p>
+  <form class="kisi" method="post" action="{{ url_for('web.tambah_karyawan') }}">
+    <label>Nama <input name="nama" required></label>
+    <label>Divisi
+      <select name="divisi_id" required>{% for d in divisi %}<option value="{{ d.divisi_id }}">{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
+    </label>
+    <label>Jabatan <input name="jabatan" required></label>
+    <label>Email <input name="email" type="email" required></label>
+    <label>Tanggal masuk <input name="tanggal_masuk" type="date" required></label>
+    <label>Gaji pokok <input name="gaji_pokok" inputmode="numeric" placeholder="10000000" required></label>
+    <label>Tunjangan <input name="tunjangan" inputmode="numeric" placeholder="1000000" required></label>
+    <div><button>{{ ikon('tambah', 16) }} Simpan karyawan</button></div>
+  </form>
+</div>
+{% endblock %}

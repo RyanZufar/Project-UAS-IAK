@@ -1,0 +1,94 @@
+{% from "_ui.html" import ikon %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block judul %}{% endblock %} · HRM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="tata">
+  <aside class="sisi">
+    <a class="merek" href="{{ url_for('web.tugas') }}">
+      <span class="merek-logo">{{ ikon('musik', 20) }}</span>
+      <span><b>HRM</b><small>Platform Streaming Musik</small></span>
+    </a>
+
+    {% set ikon_menu = {'web.rekrutmen': 'rekrutmen', 'web.karyawan': 'karyawan', 'web.absensi': 'absensi',
+                        'web.tugas': 'tugas', 'web.kpi': 'kpi', 'web.penggajian': 'penggajian'} %}
+    <nav class="menu">
+      <div class="menu-grup">Sumber daya manusia</div>
+      {% for ep, label in menu[:3] %}
+        <a href="{{ url_for(ep) }}" class="{{ 'aktif' if request.endpoint == ep or (ep == 'web.karyawan' and request.endpoint == 'web.ubah_karyawan_form') }}">{{ ikon(ikon_menu[ep]) }}<span>{{ label }}</span></a>
+      {% endfor %}
+      <div class="menu-grup">Operasional</div>
+      {% for ep, label in menu[3:] %}
+        <a href="{{ url_for(ep) }}" class="{{ 'aktif' if request.endpoint == ep }}">{{ ikon(ikon_menu[ep]) }}<span>{{ label }}</span></a>
+      {% endfor %}
+    </nav>
+
+    <div class="sisi-bawah">
+      <div class="koneksi" title="Dicek lewat GET /v1/health tiap 30 detik">
+        <div class="koneksi-judul">Koneksi sistem</div>
+        {% for s, nama in [('crm', 'CRM'), ('scm', 'SCM'), ('keuangan', 'Keuangan')] %}
+          <div class="lampu" data-sistem="{{ s }}"><i></i><span>{{ nama }}</span><em>memeriksa…</em></div>
+        {% endfor %}
+      </div>
+      <form method="post" action="{{ url_for('web.reset') }}"
+            onsubmit="return confirm('Reset semua data transaksi HRM ke data awal?')">
+        <button class="tombol hantu-terang penuh">{{ ikon('reset', 16) }} Reset data demo</button>
+      </form>
+      <div class="pengguna">
+        <span class="avatar kecil w1">{{ (session.get('pengguna') or '?')[:2]|upper }}</span>
+        <span class="pengguna-nama"><b>{{ session.get('pengguna') }}</b><small>Petugas HR</small></span>
+        <form method="post" action="{{ url_for('web.logout') }}">
+          <button class="tombol hantu-terang kecil" title="Keluar">Keluar</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <div class="utama">
+    <header class="kepala">
+      <div>
+        <h1>{{ self.judul() }}</h1>
+        <p class="subjudul">{% block subjudul %}{% endblock %}</p>
+      </div>
+      <div class="kepala-kanan">{% block aksi_kepala %}{% endblock %}</div>
+    </header>
+
+    <main class="isi">
+      {% with daftar = get_flashed_messages(with_categories=true) %}
+        {% for kategori, pesan in daftar %}
+          <div class="pesan {{ kategori }}">
+            {{ ikon('cek' if kategori == 'sukses' else 'peringatan') }}
+            <span>{{ pesan }}</span>
+            <button type="button" class="tutup" onclick="this.parentElement.remove()" aria-label="Tutup">×</button>
+          </div>
+        {% endfor %}
+      {% endwith %}
+      {% block isi %}{% endblock %}
+
+      <details class="kartu log" open>
+        <summary>
+          <span class="judul-kartu">{{ ikon('aktivitas') }} Log API</span>
+          <span class="redup">50 panggilan antarsistem terakhir · diperbarui tiap 5 detik</span>
+          <span class="jumlah-log" id="log-jumlah">0</span>
+        </summary>
+        <div class="gulir">
+          <table class="tabel-log">
+            <thead><tr><th>Waktu</th><th>Arah</th><th>Pihak</th><th>Metode</th><th>Endpoint</th><th>Ref</th><th>Status</th><th>Keterangan</th></tr></thead>
+            <tbody id="log-isi"><tr><td colspan="8" class="redup">Memuat…</td></tr></tbody>
+          </table>
+        </div>
+      </details>
+    </main>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

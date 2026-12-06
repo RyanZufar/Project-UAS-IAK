@@ -1,0 +1,318 @@
+"""Tampilan web HRM. Tombol memanggil server HRM sendiri; server HRM yang memanggil sistem lain
+dengan token. Halaman tampilan tidak memerlukan token (GD bagian 9)."""
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
+
+import auth_web
+import klien
+import log_api
+from db import get_db, reset_data
+from layanan import GagalLayanan
+from layanan import karyawan as svc_karyawan
+from layanan import kpi as svc_kpi
+from layanan import penggajian as svc_gaji
+from layanan import rekrutmen as svc_rekrutmen
+from layanan import tugas as svc_tugas
+from waktu import hari_ini, periode_valid
+
+bp = Blueprint("web", __name__)
+
+MENU = [("web.rekrutmen", "Rekrutmen"), ("web.karyawan", "Karyawan"), ("web.absensi", "Absensi & Cuti"),
+        ("web.tugas", "Tugas"), ("web.kpi", "KPI"), ("web.penggajian", "Penggajian")]
+
+
+@bp.app_context_processor
+def _konteks():
+    return {"menu": MENU, "label_kategori": svc_kpi.LABEL_KATEGORI}
+
+
+@bp.app_template_filter("rupiah")
+def rupiah(n):
+    return "-" if n is None else "Rp" + f"{int(n):,}".replace(",", ".")
+
+
+@bp.app_template_filter("angka")
+def _angka(x):
+    return "-" if x is None else f"{x:.2f}".replace(".", ",")
+
+
+def _periode():
+    return request.values.get("periode") or current_app.config["HRM"]["periode_demo"]
+
+
+def _periode_ok(periode):
+    if periode_valid(periode):
+        return True
+    flash("Periode harus berformat YYYY-MM", "gagal")
+    return False
+
+
+def _jalankan(fungsi, sukses=None):
+    """Menjalankan aksi; pesan berhasil atau penolakan ditampilkan sebagai notifikasi.
+    Mengembalikan hasil fungsi, atau None bila ditolak."""
+    try:
+        hasil = fungsi()
+    except GagalLayanan as e:
+        flash(e.pesan, "gagal")
+        return None
+    if sukses:
+        flash(sukses(hasil) if callable(sukses) else sukses, "sukses")
+    return hasil
+
+
+# ---------- Login tampilan web (API /v1 tetap memakai token, tidak terpengaruh) ----------
+
+@bp.before_request
+def _wajib_login():
+    if request.endpoint == "web.login" or session.get("pengguna"):
+        return None
+    if request.endpoint in ("web.status_koneksi", "web.log"):
+        return jsonify({"error": "Belum login"}), 401
+    tujuan = request.full_path.rstrip("?") if request.method == "GET" else None
+    return redirect(url_for("web.login", next=tujuan))
+
+
+def _tujuan_aman(tujuan):
+    """Hanya izinkan alamat di dalam HRM sendiri sebagai tujuan setelah login."""
+    if tujuan and tujuan.startswith("/") and not tujuan.startswith("//") and "\\" not in tujuan:
+        return tujuan
+    return url_for("web.tugas")
+
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("pengguna"):
+        return redirect(url_for("web.tugas"))
+    tujuan = request.values.get("next") or ""
+    username = ""
+    if request.method == "POST":
+        alamat = request.remote_addr or "-"
+        username = (request.form.get("username") or "").strip()
+        sisa = auth_web.sisa_kunci(alamat)
+        if sisa:
+            flash(f"Terlalu banyak percobaan gagal. Coba lagi dalam {sisa} detik.", "gagal")
+        elif auth_web.cocok(alamat, username, request.form.get("password") or ""):
+            session.clear()
+            session.permanent = True
+            session["pengguna"] = username
+            return redirect(_tujuan_aman(tujuan))
+        else:
+            sisa = auth_web.sisa_kunci(alamat)
+            flash("Username atau password salah." + (f" Login dikunci {sisa} detik." if sisa else ""), "gagal")
+    return render_template("login.html", tujuan=tujuan, username=username)
+
+
+@bp.post("/logout")
+def logout():
+    session.clear()
+    flash("Kamu sudah keluar.", "sukses")
+    return redirect(url_for("web.login"))
+
+
+@bp.get("/")
+def beranda():
+    return redirect(url_for("web.tugas"))
+
+
+# ---------- Rekrutmen ----------
+
+@bp.get("/rekrutmen")
+def rekrutmen():
+    return render_template("rekrutmen.html", lowongan=svc_rekrutmen.daftar_lowongan(),
+                           divisi=svc_karyawan.daftar_divisi())
+
+
+@bp.post("/lowongan")
+def buat_lowongan():
+    _jalankan(lambda: svc_rekrutmen.buat_lowongan(request.form), lambda lid: f"Lowongan {lid} dibuat")
+    return redirect(url_for("web.rekrutmen"))
+
+
+@bp.post("/pelamar")
+def tambah_pelamar():
+    _jalankan(lambda: svc_rekrutmen.tambah_pelamar(request.form), lambda pid: f"Pelamar {pid} ditambahkan")
+    return redirect(url_for("web.rekrutmen"))
+
+
+@bp.post("/pelamar/<pelamar_id>/tahap")
+def ubah_tahap(pelamar_id):
+    _jalankan(lambda: svc_rekrutmen.ubah_tahap(pelamar_id, request.form.get("aksi")),
+              lambda h: f"{h[0]} sekarang berada di tahap {h[1]}")
+    return redirect(url_for("web.rekrutmen"))
+
+
+@bp.post("/pelamar/<pelamar_id>/jadikan-karyawan")
+def jadikan_karyawan(pelamar_id):
+    _jalankan(lambda: svc_rekrutmen.jadikan_karyawan(pelamar_id, request.form),
+              lambda h: f"Karyawan baru {h[0]} dibuat" + (" dan lowongan ditutup karena kuota terpenuhi" if h[1] else ""))
+    return redirect(url_for("web.rekrutmen"))
+
+
+# ---------- Karyawan ----------
+
+@bp.get("/karyawan")
+def karyawan():
+    divisi = request.args.get("divisi") or None
+    return render_template("karyawan.html", karyawan=svc_karyawan.daftar_karyawan(divisi),
+                           divisi=svc_karyawan.daftar_divisi(), divisi_pilih=divisi)
+
+
+@bp.post("/karyawan")
+def tambah_karyawan():
+    _jalankan(lambda: svc_karyawan.tambah_karyawan(request.form), lambda kid: f"Karyawan {kid} ditambahkan")
+    return redirect(url_for("web.karyawan"))
+
+
+@bp.get("/karyawan/<karyawan_id>/ubah")
+def ubah_karyawan_form(karyawan_id):
+    k = _jalankan(lambda: svc_karyawan.ambil_karyawan(get_db(), karyawan_id))
+    if k is None:
+        return redirect(url_for("web.karyawan"))
+    return render_template("karyawan_ubah.html", k=k, divisi=svc_karyawan.daftar_divisi())
+
+
+@bp.post("/karyawan/<karyawan_id>/ubah")
+def ubah_karyawan(karyawan_id):
+    ok = _jalankan(lambda: svc_karyawan.ubah_karyawan(karyawan_id, request.form) or True, f"Data {karyawan_id} disimpan")
+    if not ok:
+        return redirect(url_for("web.ubah_karyawan_form", karyawan_id=karyawan_id))
+    return redirect(url_for("web.karyawan"))
+
+
+@bp.post("/karyawan/<karyawan_id>/mulai-cuti")
+def mulai_cuti(karyawan_id):
+    _jalankan(lambda: svc_karyawan.mulai_cuti(karyawan_id, request.form),
+              lambda h: f"{h[0]} mulai cuti {h[1]} sampai {h[2]}. Tanggal cuti tercatat dan status menjadi cuti.")
+    return redirect(url_for("web.absensi"))
+
+
+@bp.post("/karyawan/<karyawan_id>/status")
+def ganti_status(karyawan_id):
+    status = request.form.get("status")
+    _jalankan(lambda: svc_karyawan.ganti_status(karyawan_id, status), f"Status {karyawan_id} menjadi {status}")
+    return redirect(url_for("web.absensi"))
+
+
+# ---------- Absensi dan cuti ----------
+
+@bp.get("/absensi")
+def absensi():
+    periode = _periode()
+    if not _periode_ok(periode):
+        return redirect(url_for("web.absensi"))
+    return render_template("absensi.html", periode=periode, karyawan=svc_karyawan.daftar_karyawan(),
+                           absensi=svc_karyawan.daftar_absensi(periode), cuti=svc_karyawan.daftar_cuti(periode),
+                           cuti_hari_ini=svc_karyawan.cuti_hari_ini(), hari_ini=hari_ini().isoformat())
+
+
+@bp.post("/absensi")
+def catat_absensi():
+    _jalankan(lambda: svc_karyawan.catat_absensi(request.form),
+              lambda nama: f"Absensi {nama} tanggal {request.form.get('tanggal')} dicatat")
+    periode = (request.form.get("tanggal") or "")[:7]
+    return redirect(url_for("web.absensi", periode=periode if periode_valid(periode) else None))
+
+
+@bp.post("/cuti")
+def catat_cuti():
+    _jalankan(lambda: svc_karyawan.catat_cuti(request.form), lambda nama: f"Cuti {nama} dicatat")
+    return redirect(url_for("web.absensi"))
+
+
+# ---------- Tugas ----------
+
+@bp.get("/tugas")
+def tugas():
+    return render_template("tugas.html", tugas=svc_tugas.daftar_tugas())
+
+
+@bp.post("/tugas/<tugas_id>/status")
+def majukan_tugas(tugas_id):
+    _jalankan(lambda: svc_tugas.majukan_status(tugas_id), lambda s: f"Status {tugas_id} menjadi {s}")
+    return redirect(url_for("web.tugas"))
+
+
+# ---------- KPI ----------
+
+@bp.get("/kpi")
+def kpi():
+    periode = _periode()
+    if not _periode_ok(periode):
+        return redirect(url_for("web.kpi"))
+    return render_template("kpi.html", periode=periode, hasil=svc_kpi.hasil_kpi(periode),
+                           nilai=svc_kpi.daftar_untuk_nilai_atasan(periode))
+
+
+@bp.post("/kpi/<periode>/nilai-atasan")
+def simpan_nilai_atasan(periode):
+    _jalankan(lambda: svc_kpi.simpan_nilai_atasan(periode, request.form),
+              lambda n: f"Nilai atasan {n} karyawan untuk periode {periode} disimpan")
+    return redirect(url_for("web.kpi", periode=periode))
+
+
+@bp.post("/kpi/<periode>/hitung")
+def hitung_kpi(periode):
+    def pesan(h):
+        teks = (f"KPI {periode} dihitung: {h['dinilai']} karyawan dinilai, {h['tidak_dinilai']} tidak dinilai, "
+                f"total bonus {rupiah(h['total_bonus'])}.")
+        return teks + (" Hasil Hitung gaji yang belum dikirim dibatalkan; tekan Hitung gaji lagi." if h["gaji_dibatalkan"] else "")
+    _jalankan(lambda: svc_kpi.hitung_kpi(periode), pesan)
+    return redirect(url_for("web.kpi", periode=periode))
+
+
+# ---------- Penggajian ----------
+
+@bp.get("/penggajian")
+def penggajian():
+    periode = _periode()
+    if not _periode_ok(periode):
+        return redirect(url_for("web.penggajian"))
+    return render_template("penggajian.html", periode=periode, data=svc_gaji.data_penggajian(periode),
+                           kpi_dihitung=svc_kpi.hasil_kpi(periode)["dihitung_pada"])
+
+
+@bp.post("/penggajian/<periode>/hitung")
+def hitung_gaji(periode):
+    _jalankan(lambda: svc_gaji.hitung_gaji(periode),
+              lambda isi: f"Gaji {periode} dihitung: {isi['jumlah_karyawan']} karyawan, total {rupiah(isi['jumlah'])}")
+    return redirect(url_for("web.penggajian", periode=periode))
+
+
+def _hasil_berpesan(fungsi, periode):
+    hasil = _jalankan(fungsi)
+    if hasil:
+        flash(hasil[1], "sukses" if hasil[0] else "gagal")
+    return redirect(url_for("web.penggajian", periode=periode))
+
+
+@bp.post("/penggajian/<periode>/kirim")
+def kirim_gaji(periode):
+    return _hasil_berpesan(lambda: svc_gaji.kirim(periode, ulang=False), periode)
+
+
+@bp.post("/penggajian/<periode>/kirim-ulang")
+def kirim_ulang_gaji(periode):
+    return _hasil_berpesan(lambda: svc_gaji.kirim(periode, ulang=True), periode)
+
+
+@bp.post("/penggajian/<periode>/cek-beban")
+def cek_beban(periode):
+    return _hasil_berpesan(lambda: svc_gaji.cek_beban_gaji(periode), periode)
+
+
+# ---------- Elemen wajib di semua halaman ----------
+
+@bp.get("/status-koneksi")
+def status_koneksi():
+    return jsonify(klien.status_koneksi())
+
+
+@bp.get("/log-api")
+def log():
+    return jsonify(log_api.terbaru(50))
+
+
+@bp.post("/reset")
+def reset():
+    reset_data()
+    flash("Data demo HRM direset: transaksi dihapus dan data awal dimuat ulang.", "sukses")
+    return redirect(url_for("web.tugas"))

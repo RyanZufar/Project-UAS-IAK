@@ -1,0 +1,49 @@
+{% from "_ui.html" import ikon %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · HRM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="halaman-login">
+  <div class="login-panel">
+    <section class="login-sambutan">
+      <div class="merek">
+        <span class="merek-logo">{{ ikon('musik', 20) }}</span>
+        <span><b>HRM</b><small>Platform Streaming Musik</small></span>
+      </div>
+      <div>
+        <h1>Kelola karyawan, tugas, kinerja, dan penggajian di satu tempat.</h1>
+        <ul class="login-fitur">
+          <li>{{ ikon('tugas') }} Tugas dari CRM dan SCM dibagikan otomatis</li>
+          <li>{{ ikon('kpi') }} KPI menentukan bonus gaji</li>
+          <li>{{ ikon('penggajian') }} Penggajian terkirim ke Keuangan lewat API</li>
+        </ul>
+      </div>
+      <p class="login-catatan">Simulasi Kelompok 10 · FP UAS IAK 2026</p>
+    </section>
+
+    <section class="login-form">
+      <h2>Masuk</h2>
+      <p class="redup">Halaman ini khusus petugas HR. Sistem lain terhubung lewat API dengan token, bukan lewat halaman ini.</p>
+      {% with daftar = get_flashed_messages(with_categories=true) %}
+        {% for kategori, pesan in daftar %}
+          <div class="pesan {{ kategori }}">{{ ikon('cek' if kategori == 'sukses' else 'peringatan') }}<span>{{ pesan }}</span></div>
+        {% endfor %}
+      {% endwith %}
+      <form method="post" action="{{ url_for('web.login') }}">
+        <input type="hidden" name="next" value="{{ tujuan }}">
+        <label>Username <input name="username" value="{{ username }}" autocomplete="username" required autofocus></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="penuh">{{ ikon('panah', 16) }} Masuk</button>
+      </form>
+      <p class="petunjuk">Lupa password? Jalankan <span class="kode">python atur_password.py</span> di folder Program HRM, lalu restart server.</p>
+    </section>
+  </div>
+</body>
+</html>
