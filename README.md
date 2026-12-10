@@ -96,3 +96,4 @@ python -m unittest -v
 | `POST /v1/demo/reset` | demo | Hapus transaksi, muat ulang seed |
 
 HRM memanggil Keuangan: `POST /oauth/token`, `POST /v1/penggajian`, `GET /v1/laporan/laba-rugi?periode=`, `GET /v1/health`.
+Kiriman `POST /v1/penggajian` berisi total per divisi (`rincian_divisi`) dan slip gaji per karyawan (`rincian_pegawai`). Di `rincian_pegawai`, bonus KPI dijumlahkan ke `tunjangan` karena Keuangan memeriksa `total = gaji_pokok + tunjangan - potongan`; besarnya bonus juga dikirim di `bonus_kpi`.

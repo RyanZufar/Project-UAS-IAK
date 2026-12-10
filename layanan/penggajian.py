@@ -47,7 +47,13 @@ def hitung_gaji(periode):
         penggajian_id = f"GAJI-{periode}"
         isi = {"ref": penggajian_id, "periode": periode, "jumlah_karyawan": len(detail),
                "jumlah": sum(d[-1] for d in detail),
-               "rincian_divisi": [{"divisi": d, "jumlah": j} for d, j in per_divisi.items()]}
+               "rincian_divisi": [{"divisi": d, "jumlah": j} for d, j in per_divisi.items()],
+               # Slip gaji per orang, dibaca SCM lewat GET /v1/gaji?id_pegawai= di Keuangan. Keuangan memeriksa
+               # total = gaji_pokok + tunjangan - potongan, jadi bonus KPI dijumlahkan ke tunjangan.
+               "rincian_pegawai": [{"id_pegawai": kid, "nama": nama, "divisi": div, "gaji_pokok": pokok,
+                                    "tunjangan": tunj + bonus_kpi, "potongan": 0, "bonus_kpi": bonus_kpi,
+                                    "total": total}
+                                   for kid, nama, div, pokok, tunj, bonus_kpi, total in detail]}
         sekarang = waktu.sekarang()
         teks_isi = json.dumps(isi, ensure_ascii=False)
 

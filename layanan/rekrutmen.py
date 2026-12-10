@@ -81,7 +81,7 @@ def jadikan_karyawan(pelamar_id, form):
                 "jabatan": (form.get("jabatan") or "").strip() or low["jabatan"],
                 "email": (form.get("email") or "").strip() or p["email"],
                 "tanggal_masuk": tanggal_masuk,
-                "gaji_pokok": uang(form.get("gaji_pokok") or "", "gaji pokok"),
+                "gaji_pokok": uang(form.get("gaji_pokok") or "", "gaji pokok", boleh_nol=False),
                 "tunjangan": uang(form.get("tunjangan") or "", "tunjangan")}
         kid = buat_karyawan(conn, data, "aktif")
         conn.execute("UPDATE pelamar SET karyawan_id = ? WHERE pelamar_id = ?", (kid, pelamar_id))

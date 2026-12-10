@@ -70,6 +70,17 @@ def create_app(secret_hrm, hrm_base_url=None, secret_keuangan_di_hrm=None):
             return jsonify(error="Field wajib penggajian tidak lengkap atau jumlah bukan bilangan bulat"), 400
         if sum(r.get("jumlah", 0) for r in d["rincian_divisi"]) != d["jumlah"]:
             return jsonify(error="Total rincian_divisi tidak sama dengan jumlah"), 400
+        rp = d.get("rincian_pegawai")
+        if rp is not None:
+            if not isinstance(rp, list) or not rp:
+                return jsonify(error="rincian_pegawai harus berupa daftar dan tidak boleh kosong"), 400
+            for i, r in enumerate(rp, start=1):
+                if r.get("gaji_pokok", 0) + r.get("tunjangan", 0) - r.get("potongan", 0) != r.get("total"):
+                    return jsonify(error=f"rincian_pegawai ke-{i}: total harus gaji_pokok + tunjangan - potongan"), 400
+            if len({r.get("id_pegawai") for r in rp}) != len(rp):
+                return jsonify(error="rincian_pegawai: id_pegawai muncul dua kali"), 400
+            if sum(r["total"] for r in rp) != d["jumlah"]:
+                return jsonify(error="Total rincian_pegawai tidak sama dengan jumlah"), 400
         if d["ref"] in penggajian:
             return jsonify(error=f"Penggajian dengan ref {d['ref']} dari hrm sudah tercatat"), 409
         penggajian[d["ref"]] = {**d, "status": "menunggu_bayar", "dibayar_pada": None}

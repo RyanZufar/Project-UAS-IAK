@@ -226,6 +226,29 @@ class UjiHRM(unittest.TestCase):
         self.form("/penggajian/2026-12/cek-beban")
         self.assertIn("Cocok", self._flash())
 
+    def test_rincian_pegawai_dikirim_ke_keuangan(self):
+        self.semua_skor(5)  # K = 100, A = 100 -> sangat baik, bonus 10%
+        self.form("/kpi/2026-12/hitung")
+        self.form("/penggajian/2026-12/hitung")
+        self.form("/penggajian/2026-12/kirim")
+        self.assertEqual(self.status_kirim()["status_kirim"], "terkirim")  # lolos validasi mock Keuangan
+
+        isi = json.loads(self.query("SELECT isi_pesan FROM antrean_kirim")[0][0])
+        rp = isi["rincian_pegawai"]
+        self.assertEqual(len(rp), isi["jumlah_karyawan"])
+        self.assertEqual(len({r["id_pegawai"] for r in rp}), len(rp))
+        self.assertEqual(sum(r["total"] for r in rp), isi["jumlah"])
+        for r in rp:
+            self.assertEqual(r["gaji_pokok"] + r["tunjangan"] - r["potongan"], r["total"])
+
+        arif = next(r for r in rp if r["id_pegawai"] == "EMP-001")
+        self.assertEqual((arif["nama"], arif["divisi"], arif["gaji_pokok"]), ("Arif Setiawan", "ENG", 25000000))
+        self.assertEqual(arif["bonus_kpi"], 2500000)
+        self.assertEqual(arif["tunjangan"], 2500000 + 2500000)
+        self.assertEqual(arif["total"], 25000000 + 2500000 + 2500000)
+        kartika = next(r for r in rp if r["id_pegawai"] == "EMP-010")  # cuti sebulan penuh: tidak dinilai
+        self.assertEqual(kartika["bonus_kpi"], 0)
+
     def test_keuangan_mati_lalu_kirim_ulang(self):
         self.siap_kirim()
         self.transpor.mati = True
@@ -264,7 +287,12 @@ class UjiHRM(unittest.TestCase):
         self.form("/pelamar", lowongan_id="LOW-001", nama="Rani", email="rani@contoh.id")
         for _ in range(3):
             self.form("/pelamar/APL-0001/tahap", aksi="maju")
-        self.form("/pelamar/APL-0001/jadikan-karyawan", gaji_pokok="7000000", tunjangan="700000")
+        self.form("/pelamar/APL-0001/jadikan-karyawan", gaji_pokok="0", tunjangan="700000")
+        self.assertIn("lebih dari 0", self._flash())
+        self.form("/pelamar/APL-0001/jadikan-karyawan", gaji_pokok="7000000", tunjangan="0")
+        self.assertEqual(self.query("SELECT tunjangan FROM karyawan WHERE karyawan_id = 'EMP-023'")[0][0], 0)
+        self.form("/karyawan/EMP-023/ubah", nama="Rani", divisi_id="SUP", jabatan="Support Agent", email="rani@contoh.id",
+                  tanggal_masuk="2026-12-31", gaji_pokok="7000000", tunjangan="700000", status="aktif")
         k = self.query("SELECT * FROM karyawan WHERE karyawan_id = 'EMP-023'")[0]
         self.assertEqual((k["nama"], k["divisi_id"], k["status"], k["tanggal_masuk"]), ("Rani", "SUP", "aktif", "2026-12-31"))
         self.assertEqual(self.query("SELECT status FROM lowongan")[0][0], "tutup")

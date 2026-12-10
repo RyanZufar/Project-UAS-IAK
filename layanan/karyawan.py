@@ -70,14 +70,17 @@ def validasi_data_karyawan(conn, form):
     if not waktu.tanggal_valid(data["tanggal_masuk"]):
         raise GagalLayanan("Tanggal masuk harus berformat YYYY-MM-DD")
     for k in ("gaji_pokok", "tunjangan"):
-        data[k] = uang(data[k], k.replace("_", " "))
+        data[k] = uang(data[k], k.replace("_", " "), boleh_nol=(k != "gaji_pokok"))
     return data
 
 
-def uang(teks, nama):
+def uang(teks, nama, boleh_nol=True):
+    """Rupiah bulat. Gaji pokok tidak boleh 0 karena Keuangan menolak gaji_pokok 0 di rincian_pegawai."""
     teks = str(teks).replace(".", "").replace(",", "").strip()
     if not teks.isdigit():
         raise GagalLayanan(f"{nama.capitalize()} harus bilangan bulat rupiah dan tidak negatif")
+    if not boleh_nol and int(teks) == 0:
+        raise GagalLayanan(f"{nama.capitalize()} harus lebih dari 0")
     return int(teks)
 
 
