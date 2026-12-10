@@ -61,6 +61,11 @@ def ambil_tugas(tugas_id):
     return dict(row)
 
 
+def status_dari_pengirim():
+    """Sistem yang memajukan status tugasnya sendiri lewat PUT /v1/tugas/{id}/status."""
+    return set(cfg().get("status_tugas_dari_pengirim", ["scm"]))
+
+
 def daftar_tugas():
     return get_db().execute(
         """SELECT t.*, k.nama AS nama_karyawan FROM tugas t JOIN karyawan k USING (karyawan_id)
@@ -71,9 +76,11 @@ def majukan_status(tugas_id):
     """Status hanya maju: baru -> dikerjakan -> selesai; waktu_selesai dicatat otomatis."""
     conn = get_db()
     with transaksi(conn):
-        row = conn.execute("SELECT status FROM tugas WHERE tugas_id = ?", (tugas_id,)).fetchone()
+        row = conn.execute("SELECT dari, status FROM tugas WHERE tugas_id = ?", (tugas_id,)).fetchone()
         if not row:
             raise GagalLayanan(f"Tugas {tugas_id} tidak ditemukan", 404)
+        if row["dari"] in status_dari_pengirim():
+            raise GagalLayanan(f"Status {tugas_id} diperbarui otomatis oleh {row['dari'].upper()}")
         baru = URUTAN_STATUS.get(row["status"])
         if not baru:
             raise GagalLayanan(f"Tugas {tugas_id} sudah selesai")

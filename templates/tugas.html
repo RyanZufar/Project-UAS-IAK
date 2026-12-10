@@ -33,7 +33,9 @@
             {% if t.waktu_selesai %}<div class="redup kecil">{{ t.waktu_selesai }}</div>{% endif %}
             {% if t.catatan %}<div class="kecil">{{ t.catatan }}</div>{% endif %}</td>
           <td>
-            {% if t.status != 'selesai' %}
+            {% if t.dari in otomatis and t.status != 'selesai' %}
+              <span class="redup kecil">Diperbarui {{ t.dari|upper }}</span>
+            {% elif t.status != 'selesai' %}
             <form class="sebaris" method="post" action="{{ url_for('web.majukan_tugas', tugas_id=t.tugas_id) }}">
               {% if t.status == 'baru' %}
                 <button class="kecil kedua">{{ ikon('panah', 14) }} Mulai kerjakan</button>

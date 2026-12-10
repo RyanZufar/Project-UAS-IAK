@@ -5,6 +5,7 @@
   "periode_demo": "2026-12",
   "tanggal_hari_ini": null,
   "cek_dari_sesuai_token": true,
+  "status_tugas_dari_pengirim": ["scm"],
   "timeout_detik": 10,
   "timeout_health_detik": 3,
   "secret_key_flask": "ganti-dengan-string-acak",
