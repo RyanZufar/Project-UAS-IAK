@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
 {% block judul %}Absensi dan Cuti{% endblock %}
-{% block subjudul %}Hari kerja tanpa catatan dianggap hadir. Cukup catat izin, sakit, atau alpa; hanya alpa yang menurunkan nilai kehadiran KPI.{% endblock %}
 {% block aksi_kepala %}
 <form class="baris" method="get">
   <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8"></label>
@@ -13,9 +12,9 @@
 {% set izin_sakit = absensi|selectattr('keterangan', 'in', ['izin', 'sakit'])|list|length %}
 {% set sedang_cuti = karyawan|selectattr('status', 'equalto', 'cuti')|list %}
 <div class="statistik">
-  {{ statistik('Catatan absensi ' ~ periode, absensi|length, 'absensi', 'hijau', 'hari lain dianggap hadir') }}
-  {{ statistik('Alpa', alpa, 'silang', 'merah', 'mengurangi nilai kehadiran') }}
-  {{ statistik('Izin dan sakit', izin_sakit, 'peringatan', 'kuning', 'tidak mengurangi nilai') }}
+  {{ statistik('Catatan absensi ' ~ periode, absensi|length, 'absensi', 'hijau') }}
+  {{ statistik('Alpa', alpa, 'silang', 'merah') }}
+  {{ statistik('Izin dan sakit', izin_sakit, 'peringatan', 'kuning') }}
   {{ statistik('Sedang cuti', sedang_cuti|length, 'jam', 'ungu', (sedang_cuti|map(attribute='nama')|join(', ')) or 'tidak ada') }}
 </div>
 
@@ -57,7 +56,7 @@
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}{{ kosong('Belum ada pengajuan', 'Pengajuan cuti dari SCM (POST /v1/cuti) muncul di sini untuk disetujui atau ditolak.') }}{% endif %}
+  {% else %}{{ kosong('Belum ada pengajuan') }}{% endif %}
 </div>
 
 <div class="grid2">
@@ -85,8 +84,6 @@
       <label>Keterangan <input name="keterangan" placeholder="opsional"></label>
       <div><button>{{ ikon('centang', 16) }} Simpan</button></div>
     </form>
-    <p class="petunjuk">Formulir ini untuk mencatat cuti yang direncanakan; statusnya belum berubah. Untuk cuti yang dimulai hari ini,
-    pakai tombol <b>Mulai cuti</b> di tabel status karyawan: tanggal cuti tercatat dan status langsung menjadi cuti.</p>
   </div>
 </div>
 
@@ -137,7 +134,7 @@
         <thead><tr><th>Tanggal</th><th>Karyawan</th><th>Keterangan</th></tr></thead>
         <tbody>{% for a in absensi %}<tr><td class="redup">{{ a.tanggal }}</td><td>{{ a.nama }}</td><td>{{ lencana(a.keterangan) }}</td></tr>{% endfor %}</tbody>
       </table></div>
-      {% else %}{{ kosong('Belum ada catatan', 'Semua hari kerja dianggap hadir.') }}{% endif %}
+      {% else %}{{ kosong('Belum ada catatan') }}{% endif %}
     </div>
     <div class="kartu rapat">
       <div class="kartu-kepala"><h2 class="judul-kartu">{{ ikon('jam') }} Cuti beririsan {{ periode }}</h2></div>
@@ -146,7 +143,7 @@
         <thead><tr><th>Karyawan</th><th>Rentang</th><th>Keterangan</th></tr></thead>
         <tbody>{% for c in cuti %}<tr><td>{{ c.nama }}</td><td class="redup">{{ c.tanggal_mulai }} → {{ c.tanggal_selesai }}</td><td class="redup">{{ c.keterangan or '' }}</td></tr>{% endfor %}</tbody>
       </table></div>
-      {% else %}{{ kosong('Tidak ada cuti', 'Belum ada cuti yang beririsan dengan periode ini.') }}{% endif %}
+      {% else %}{{ kosong('Tidak ada cuti') }}{% endif %}
     </div>
   </div>
 </div>

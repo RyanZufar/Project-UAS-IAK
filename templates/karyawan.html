@@ -1,16 +1,15 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, statistik %}
 {% block judul %}Karyawan dan Divisi{% endblock %}
-{% block subjudul %}Data karyawan milik HRM. CRM dan SCM membacanya lewat <span class="kode">GET /v1/karyawan</span> tanpa data gaji.{% endblock %}
 {% block isi %}
 {% set aktif = karyawan|selectattr('status', 'equalto', 'aktif')|list|length %}
 {% set cuti = karyawan|selectattr('status', 'equalto', 'cuti')|list|length %}
 {% set keluar = karyawan|selectattr('status', 'equalto', 'keluar')|list|length %}
 <div class="statistik">
   {{ statistik('Karyawan' ~ (' ' ~ divisi_pilih if divisi_pilih else ''), karyawan|length, 'karyawan', 'hijau', (divisi|length) ~ ' divisi di perusahaan') }}
-  {{ statistik('Aktif', aktif, 'cek', 'biru', 'bisa menerima tugas') }}
-  {{ statistik('Cuti', cuti, 'jam', 'kuning', 'dilewati saat pembagian tugas') }}
-  {{ statistik('Keluar', keluar, 'silang', 'merah', 'status final') }}
+  {{ statistik('Aktif', aktif, 'cek', 'biru') }}
+  {{ statistik('Cuti', cuti, 'jam', 'kuning') }}
+  {{ statistik('Keluar', keluar, 'silang', 'merah') }}
 </div>
 
 <div class="kartu rapat">
@@ -43,7 +42,6 @@
 
 <div class="kartu">
   <h2 class="judul-kartu">{{ ikon('tambah_orang') }} Tambah karyawan</h2>
-  <p class="petunjuk" style="margin:4px 0 16px">ID dibuat otomatis (EMP berikutnya) dan karyawan baru berstatus aktif. Uang ditulis dalam rupiah bulat. Karyawan dari rekrutmen dibuat lewat halaman Rekrutmen; cuti dimulai lewat halaman Absensi &amp; Cuti.</p>
   <form class="kisi" method="post" action="{{ url_for('web.tambah_karyawan') }}">
     <label>Nama <input name="nama" required></label>
     <label>Divisi

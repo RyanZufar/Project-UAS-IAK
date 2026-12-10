@@ -54,10 +54,10 @@
 </div>
 {%- endmacro %}
 
-{% macro kosong(judul, teks) -%}
+{% macro kosong(judul, teks=None) -%}
 <div class="kosong">
   <div class="kosong-ikon">{{ ikon('kosong', 28) }}</div>
   <div class="kosong-judul">{{ judul }}</div>
-  <div class="kosong-teks">{{ teks }}</div>
+  {% if teks %}<div class="kosong-teks">{{ teks }}</div>{% endif %}
 </div>
 {%- endmacro %}

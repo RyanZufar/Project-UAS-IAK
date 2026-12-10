@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
 {% block judul %}Tugas{% endblock %}
-{% block subjudul %}Tugas masuk dari CRM (divisi SUP) dan SCM (divisi LIS) lewat <span class="kode">POST /v1/tugas</span>. HRM otomatis memilih karyawan aktif dengan tugas terbuka paling sedikit; kalau seri, ID terkecil.{% endblock %}
 {% block isi %}
 {% set baru = tugas|selectattr('status', 'equalto', 'baru')|list|length %}
 {% set dikerjakan = tugas|selectattr('status', 'equalto', 'dikerjakan')|list|length %}
@@ -9,15 +8,14 @@
 {% set dari_crm = tugas|selectattr('dari', 'equalto', 'crm')|list|length %}
 <div class="statistik">
   {{ statistik('Total tugas', tugas|length, 'tugas', 'hijau', dari_crm ~ ' dari CRM · ' ~ (tugas|length - dari_crm) ~ ' dari SCM') }}
-  {{ statistik('Baru', baru, 'tambah', 'biru', 'menunggu dikerjakan') }}
-  {{ statistik('Dikerjakan', dikerjakan, 'jam', 'kuning', 'sedang berjalan') }}
-  {{ statistik('Selesai', selesai, 'cek', 'ungu', 'tercatat untuk KPI') }}
+  {{ statistik('Baru', baru, 'tambah', 'biru') }}
+  {{ statistik('Dikerjakan', dikerjakan, 'jam', 'kuning') }}
+  {{ statistik('Selesai', selesai, 'cek', 'ungu') }}
 </div>
 
 <div class="kartu rapat">
   <div class="kartu-kepala">
     <h2 class="judul-kartu">{{ ikon('tugas') }} Daftar tugas masuk</h2>
-    <span class="redup kecil">Status hanya bisa maju: baru → dikerjakan → selesai</span>
   </div>
   {% if tugas %}
   <div class="gulir">
@@ -49,7 +47,7 @@
     </table>
   </div>
   {% else %}
-    {{ kosong('Belum ada tugas masuk', 'Tugas akan muncul di sini ketika CRM mengeskalasi tiket keluhan atau SCM menugaskan tim lisensi untuk kontrak yang hampir habis.') }}
+    {{ kosong('Belum ada tugas masuk') }}
   {% endif %}
 </div>
 {% endblock %}

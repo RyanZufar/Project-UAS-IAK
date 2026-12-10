@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
 {% block judul %}Penggajian{% endblock %}
-{% block subjudul %}Gaji = gaji pokok + tunjangan + bonus KPI. Total dan rincian per divisi dikirim ke Keuangan lewat <span class="kode">POST /v1/penggajian</span>; status dibayar datang dari Keuangan.{% endblock %}
 {% block aksi_kepala %}
 <form class="baris" method="get">
   <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8"></label>
@@ -32,8 +31,8 @@
 
 <div class="statistik">
   {{ statistik('Total gaji ' ~ periode, (p.jumlah if p else None)|rupiah, 'uang', 'hijau', ((p.jumlah_karyawan if p else 0) ~ ' karyawan') ) }}
-  {{ statistik('Bonus KPI', (data.detail|sum(attribute='bonus_kpi') if data else None)|rupiah, 'bintang', 'kuning', 'sudah termasuk di total') }}
-  {{ statistik('Status bisnis', p.status|replace('_', ' ') if p else 'belum dihitung', 'penggajian', 'ungu', 'diubah oleh Keuangan', teks=True) }}
+  {{ statistik('Bonus KPI', (data.detail|sum(attribute='bonus_kpi') if data else None)|rupiah, 'bintang', 'kuning') }}
+  {{ statistik('Status bisnis', p.status|replace('_', ' ') if p else 'belum dihitung', 'penggajian', 'ungu', teks=True) }}
   {{ statistik('Status pengiriman', st|replace('_', ' ') if st else '-', 'kirim', 'merah' if st == 'gagal' else 'biru', (p.jumlah_percobaan ~ ' kali percobaan') if p else 'belum ada upaya kirim', teks=True) }}
 </div>
 
@@ -56,9 +55,6 @@
       <button class="kedua" {{ 'disabled' if not p }}>{{ ikon('cek', 16) }} Cek beban gaji di Keuangan</button>
     </form>
   </div>
-  <p class="petunjuk">Hitung gaji bisa diulang selama belum ada upaya kirim. Setelah ada upaya kirim, isinya dikunci dan Kirim ulang
-  memakai ref dan isi yang sama. Status bisnis baru menjadi dibayar setelah Keuangan memanggil
-  <span class="kode">PUT /v1/penggajian/{{ p.penggajian_id if p else 'GAJI-' ~ periode }}/status</span>.</p>
 </div>
 
 {% if data %}
@@ -77,7 +73,7 @@
     </div>
   </div>
   <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('kode') }} Isi pesan ke Keuangan <span class="redup kecil kode">POST /v1/penggajian</span></h2>
+    <h2 class="judul-kartu">{{ ikon('kode') }} Isi pesan ke Keuangan</h2>
     <pre class="json" style="margin-top:12px">{{ data.isi_teks }}</pre>
   </div>
 </div>
@@ -85,7 +81,6 @@
 <div class="kartu rapat">
   <div class="kartu-kepala">
     <h2 class="judul-kartu">{{ ikon('karyawan') }} Rincian per karyawan</h2>
-    <span class="redup kecil">Salinan nilai saat dihitung; perubahan data karyawan berikutnya tidak mengubah pengajuan</span>
   </div>
   <div class="gulir">
     <table>
@@ -106,6 +101,6 @@
   </div>
 </div>
 {% else %}
-<div class="kartu">{{ kosong('Gaji periode ' ~ periode ~ ' belum dihitung', 'Hitung KPI dulu di halaman KPI, lalu tekan Hitung gaji di atas.') }}</div>
+<div class="kartu">{{ kosong('Gaji periode ' ~ periode ~ ' belum dihitung') }}</div>
 {% endif %}
 {% endblock %}

@@ -32,7 +32,7 @@
     </nav>
 
     <div class="sisi-bawah">
-      <div class="koneksi" title="Dicek lewat GET /v1/health tiap 30 detik">
+      <div class="koneksi">
         <div class="koneksi-judul">Koneksi sistem</div>
         {% for s, nama in [('crm', 'CRM'), ('scm', 'SCM'), ('keuangan', 'Keuangan')] %}
           <div class="lampu" data-sistem="{{ s }}"><i></i><span>{{ nama }}</span><em>memeriksa…</em></div>
@@ -76,7 +76,7 @@
       <details class="kartu log" open>
         <summary>
           <span class="judul-kartu">{{ ikon('aktivitas') }} Log API</span>
-          <span class="redup">50 panggilan antarsistem terakhir · diperbarui tiap 5 detik</span>
+          <span class="redup">50 terakhir</span>
           <span class="jumlah-log" id="log-jumlah">0</span>
         </summary>
         <div class="gulir">

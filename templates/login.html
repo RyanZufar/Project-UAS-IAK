@@ -30,7 +30,6 @@
 
     <section class="login-form">
       <h2>Masuk</h2>
-      <p class="redup">Halaman ini khusus petugas HR. Sistem lain terhubung lewat API dengan token, bukan lewat halaman ini.</p>
       {% with daftar = get_flashed_messages(with_categories=true) %}
         {% for kategori, pesan in daftar %}
           <div class="pesan {{ kategori }}">{{ ikon('cek' if kategori == 'sukses' else 'peringatan') }}<span>{{ pesan }}</span></div>
@@ -42,7 +41,6 @@
         <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
         <button class="penuh">{{ ikon('panah', 16) }} Masuk</button>
       </form>
-      <p class="petunjuk">Lupa password? Jalankan <span class="kode">python atur_password.py</span> di folder Program HRM, lalu restart server.</p>
     </section>
   </div>
 </body>

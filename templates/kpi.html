@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
 {% block judul %}Penilaian Kinerja (KPI){% endblock %}
-{% block subjudul %}Nilai akhir = 40% tugas + 30% kehadiran + 30% atasan bila punya tugas yang bisa dinilai, selain itu 50% kehadiran + 50% atasan. Nilai ≥ 90 mendapat bonus 10% gaji pokok, 75–89 mendapat 5%.{% endblock %}
 {% block aksi_kepala %}
 <form class="baris" method="get">
   <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8"></label>
@@ -13,9 +12,9 @@
 {% set tersimpan = nilai|selectattr(1)|list|length %}
 <div class="statistik">
   {{ statistik('Karyawan dinilai', dinilai|length, 'karyawan', 'hijau', ((hasil.baris|length) - (dinilai|length)) ~ ' tidak dinilai' if hasil.baris else 'KPI belum dihitung') }}
-  {{ statistik('Rata-rata nilai', ('%.2f'|format((dinilai|sum(attribute='nilai_akhir')) / (dinilai|length)))|replace('.', ',') if dinilai else '-', 'kpi', 'ungu', 'dari karyawan yang dinilai') }}
+  {{ statistik('Rata-rata nilai', ('%.2f'|format((dinilai|sum(attribute='nilai_akhir')) / (dinilai|length)))|replace('.', ',') if dinilai else '-', 'kpi', 'ungu') }}
   {{ statistik('Sangat baik', dinilai|selectattr('kategori', 'equalto', 'sangat_baik')|list|length, 'bintang', 'kuning', (dinilai|selectattr('kategori', 'equalto', 'baik')|list|length) ~ ' baik') }}
-  {{ statistik('Total bonus', (hasil.baris|sum(attribute='bonus'))|rupiah, 'uang', 'biru', 'masuk ke penggajian ' ~ periode) }}
+  {{ statistik('Total bonus', (hasil.baris|sum(attribute='bonus'))|rupiah, 'uang', 'biru') }}
 </div>
 
 <div class="kartu">
@@ -59,8 +58,6 @@
 
   <div class="kartu">
     <h2 class="judul-kartu">{{ ikon('petir') }} 2 · Hitung KPI</h2>
-    <p class="petunjuk" style="margin:6px 0 16px">Menghitung T (tugas tepat tenggat), K (kehadiran), dan A (skor atasan × 20) untuk setiap karyawan periode {{ periode }}.
-    Menghitung ulang membatalkan hasil Hitung gaji yang belum dikirim.</p>
     <form method="post" action="{{ url_for('web.hitung_kpi', periode=periode) }}">
       <button class="ungu penuh" {{ 'disabled' if hasil.terkunci }}>{{ ikon('petir', 16) }} Hitung KPI {{ periode }}</button>
     </form>
@@ -101,7 +98,7 @@
     </table>
   </div>
   {% else %}
-    {{ kosong('KPI belum dihitung', 'Simpan nilai atasan, lalu tekan Hitung KPI untuk melihat nilai setiap karyawan.') }}
+    {{ kosong('KPI belum dihitung') }}
   {% endif %}
 </div>
 {% endblock %}
