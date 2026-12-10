@@ -7,7 +7,7 @@ from flask import Blueprint, g, jsonify, request
 import auth
 from db import reset_data
 from layanan import GagalLayanan
-from layanan import karyawan, penggajian, tugas
+from layanan import karyawan, pengajuan_cuti, penggajian, tugas
 from log_api import catat
 
 bp = Blueprint("api", __name__)
@@ -74,6 +74,18 @@ def buat_tugas():
 @auth.wajib_token()
 def detail_tugas(tugas_id):
     return jsonify(tugas.ambil_tugas(tugas_id))
+
+
+@bp.post("/v1/cuti")
+@auth.wajib_token("scm")
+def ajukan_cuti():
+    return jsonify(pengajuan_cuti.ajukan(_body_json(), g.client_id)), 201
+
+
+@bp.get("/v1/cuti")
+@auth.wajib_token("scm")
+def riwayat_cuti():
+    return jsonify(pengajuan_cuti.riwayat(request.args.get("id_pegawai")))
 
 
 @bp.put("/v1/penggajian/<penggajian_id>/status")

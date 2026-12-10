@@ -16,7 +16,7 @@ def catat(arah, pihak, metode, endpoint, ref, status_code, keterangan=None):
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             (waktu.sekarang(), arah, pihak or "-", metode, endpoint, ref, status_code,
              (keterangan or None) and str(keterangan)[:300]))
-    except Exception:  # noqa: BLE001 - kegagalan log tidak boleh menggagalkan transaksi
+    except Exception:  # kegagalan log tidak boleh menggagalkan transaksi
         current_app.logger.exception("Gagal mencatat log API")
 
 

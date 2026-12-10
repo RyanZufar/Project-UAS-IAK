@@ -38,8 +38,8 @@ button{padding:6px 12px;cursor:pointer}</style></head><body>
 def create_app(secret_hrm, hrm_base_url=None, secret_keuangan_di_hrm=None):
     app = Flask(__name__)
     app.json.sort_keys = False
-    token_sah = {}   # token -> kedaluwarsa
-    penggajian = {}  # ref -> data
+    token_sah = {}
+    penggajian = {}
     status = {"pesan": None}
 
     def butuh_token():

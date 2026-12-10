@@ -72,7 +72,7 @@ python -m unittest -v
 | `app.py` | Membuat aplikasi Flask, error JSON untuk `/v1` |
 | `api.py` | Endpoint kontrak GD: token, health, karyawan, tugas, status penggajian, reset demo |
 | `web.py`, `templates/`, `static/` | Tampilan: Rekrutmen, Karyawan, Absensi & Cuti, Tugas, KPI, Penggajian, lampu koneksi, log API |
-| `layanan/` | Logika bisnis: `tugas`, `kpi`, `penggajian`, `rekrutmen`, `karyawan` |
+| `layanan/` | Logika bisnis: `tugas`, `kpi`, `penggajian`, `rekrutmen`, `karyawan`, `pengajuan_cuti` |
 | `klien.py` | Client ke Keuangan (token, ulang saat 401, 502 saat gagal terhubung) dan cek health |
 | `db.py` | Skema SQLite, seed, reset |
 | `seed/hrm.json` | Data awal: divisi dan karyawan |
@@ -93,6 +93,8 @@ python -m unittest -v
 | `POST /v1/tugas` | CRM, SCM | Body `ref`, `dari`, `divisi`, `tenggat`, `judul`. 201 berisi petugas. 409 bila ref ganda (respons memuat `tugas_id`) |
 | `GET /v1/tugas/{id}` | CRM, SCM | Status tugas |
 | `PUT /v1/penggajian/{id}/status` | Keuangan | Body `{"status": "dibayar", "dibayar_pada": "YYYY-MM-DD"}`. Idempoten |
+| `POST /v1/cuti` | SCM | Body `id_pegawai`, `jenis_cuti` (tahunan/sakit/penting/melahirkan/lainnya), `tanggal_mulai`, `tanggal_selesai`, `alasan`. 201 berstatus `diajukan`; petugas HR menyetujui atau menolak di halaman Absensi & Cuti. 409 bila bertabrakan dengan pengajuan lain |
+| `GET /v1/cuti?id_pegawai=` | SCM | Riwayat cuti pegawai: pengajuan lewat API dan cuti yang dicatat langsung HR |
 | `POST /v1/demo/reset` | demo | Hapus transaksi, muat ulang seed |
 
 HRM memanggil Keuangan: `POST /oauth/token`, `POST /v1/penggajian`, `GET /v1/laporan/laba-rugi?periode=`, `GET /v1/health`.

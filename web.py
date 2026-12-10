@@ -9,6 +9,7 @@ from db import get_db, reset_data
 from layanan import GagalLayanan
 from layanan import karyawan as svc_karyawan
 from layanan import kpi as svc_kpi
+from layanan import pengajuan_cuti as svc_pengajuan
 from layanan import penggajian as svc_gaji
 from layanan import rekrutmen as svc_rekrutmen
 from layanan import tugas as svc_tugas
@@ -58,8 +59,6 @@ def _jalankan(fungsi, sukses=None):
         flash(sukses(hasil) if callable(sukses) else sukses, "sukses")
     return hasil
 
-
-# ---------- Login tampilan web (API /v1 tetap memakai token, tidak terpengaruh) ----------
 
 @bp.before_request
 def _wajib_login():
@@ -113,8 +112,6 @@ def beranda():
     return redirect(url_for("web.tugas"))
 
 
-# ---------- Rekrutmen ----------
-
 @bp.get("/rekrutmen")
 def rekrutmen():
     return render_template("rekrutmen.html", lowongan=svc_rekrutmen.daftar_lowongan(),
@@ -146,8 +143,6 @@ def jadikan_karyawan(pelamar_id):
               lambda h: f"Karyawan baru {h[0]} dibuat" + (" dan lowongan ditutup karena kuota terpenuhi" if h[1] else ""))
     return redirect(url_for("web.rekrutmen"))
 
-
-# ---------- Karyawan ----------
 
 @bp.get("/karyawan")
 def karyawan():
@@ -192,8 +187,6 @@ def ganti_status(karyawan_id):
     return redirect(url_for("web.absensi"))
 
 
-# ---------- Absensi dan cuti ----------
-
 @bp.get("/absensi")
 def absensi():
     periode = _periode()
@@ -201,7 +194,8 @@ def absensi():
         return redirect(url_for("web.absensi"))
     return render_template("absensi.html", periode=periode, karyawan=svc_karyawan.daftar_karyawan(),
                            absensi=svc_karyawan.daftar_absensi(periode), cuti=svc_karyawan.daftar_cuti(periode),
-                           cuti_hari_ini=svc_karyawan.cuti_hari_ini(), hari_ini=hari_ini().isoformat())
+                           cuti_hari_ini=svc_karyawan.cuti_hari_ini(), hari_ini=hari_ini().isoformat(),
+                           pengajuan=svc_pengajuan.daftar_pengajuan(), jenis_cuti=svc_pengajuan.JENIS_CUTI)
 
 
 @bp.post("/absensi")
@@ -218,7 +212,20 @@ def catat_cuti():
     return redirect(url_for("web.absensi"))
 
 
-# ---------- Tugas ----------
+@bp.post("/pengajuan-cuti/<id_cuti>/setujui")
+def setujui_cuti(id_cuti):
+    def pesan(hasil):
+        nama, mulai_sekarang = hasil
+        return f"Pengajuan {id_cuti} ({nama}) disetujui" + ("; status menjadi cuti mulai hari ini" if mulai_sekarang else "")
+    _jalankan(lambda: svc_pengajuan.setujui(id_cuti, request.form), pesan)
+    return redirect(url_for("web.absensi"))
+
+
+@bp.post("/pengajuan-cuti/<id_cuti>/tolak")
+def tolak_cuti(id_cuti):
+    _jalankan(lambda: svc_pengajuan.tolak(id_cuti, request.form), lambda nama: f"Pengajuan {id_cuti} ({nama}) ditolak")
+    return redirect(url_for("web.absensi"))
+
 
 @bp.get("/tugas")
 def tugas():
@@ -230,8 +237,6 @@ def majukan_tugas(tugas_id):
     _jalankan(lambda: svc_tugas.majukan_status(tugas_id), lambda s: f"Status {tugas_id} menjadi {s}")
     return redirect(url_for("web.tugas"))
 
-
-# ---------- KPI ----------
 
 @bp.get("/kpi")
 def kpi():
@@ -258,8 +263,6 @@ def hitung_kpi(periode):
     _jalankan(lambda: svc_kpi.hitung_kpi(periode), pesan)
     return redirect(url_for("web.kpi", periode=periode))
 
-
-# ---------- Penggajian ----------
 
 @bp.get("/penggajian")
 def penggajian():
@@ -298,8 +301,6 @@ def kirim_ulang_gaji(periode):
 def cek_beban(periode):
     return _hasil_berpesan(lambda: svc_gaji.cek_beban_gaji(periode), periode)
 
-
-# ---------- Elemen wajib di semua halaman ----------
 
 @bp.get("/status-koneksi")
 def status_koneksi():

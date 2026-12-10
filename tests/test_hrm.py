@@ -68,7 +68,6 @@ class UjiHRM(unittest.TestCase):
         klien.reset_cache()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    # ---------- bantu ----------
     def token(self, client):
         r = self.c.post("/oauth/token", json={"client_id": client, "client_secret": SECRET[client]})
         self.assertEqual(r.status_code, 200, r.get_json())
@@ -92,7 +91,6 @@ class UjiHRM(unittest.TestCase):
             from db import get_db
             return get_db().execute(sql, args).fetchall()
 
-    # ---------- token, health, karyawan ----------
     def test_token_dan_health(self):
         self.assertEqual(self.c.get("/v1/health").status_code, 200)
         r = self.c.post("/oauth/token", json={"client_id": "crm", "client_secret": "salah"})
@@ -113,7 +111,6 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual(self.c.get("/v1/karyawan/EMP-011", headers=h).get_json()["nama"], "Dimas Pratama")
         self.assertEqual(self.c.get("/v1/karyawan/EMP-999", headers=h).status_code, 404)
 
-    # ---------- tugas ----------
     def test_pembagian_tugas(self):
         r = self.tugas("scm", "LIS", "LIC-003-2026-12")
         self.assertEqual(r.status_code, 201)
@@ -148,7 +145,6 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual(row["status"], "selesai")
         self.assertTrue(row["waktu_selesai"].startswith("2026-12-31"))
 
-    # ---------- KPI dan gaji ----------
     def test_gaji_tanpa_bonus_sama_dengan_seed(self):
         self.form("/penggajian/2026-12/hitung")
         self.assertIn("Hitung KPI dulu", self._flash())
@@ -194,7 +190,6 @@ class UjiHRM(unittest.TestCase):
         self.form("/penggajian/2026-12/hitung")
         self.assertGreater(self.query("SELECT jumlah FROM penggajian")[0][0], 312180000)
 
-    # ---------- kirim ke Keuangan ----------
     def siap_kirim(self):
         self.semua_skor(1)
         self.form("/kpi/2026-12/hitung")
@@ -281,7 +276,6 @@ class UjiHRM(unittest.TestCase):
         self.form("/penggajian/2026-12/kirim")
         self.assertEqual(self.status_kirim()["status_kirim"], "terkirim")
 
-    # ---------- rekrutmen ----------
     def test_rekrutmen_sampai_karyawan(self):
         self.form("/lowongan", divisi_id="SUP", jabatan="Support Agent", kuota="1")
         self.form("/pelamar", lowongan_id="LOW-001", nama="Rani", email="rani@contoh.id")
@@ -350,7 +344,78 @@ class UjiHRM(unittest.TestCase):
         catatan = self.query("SELECT catatan FROM penilaian_kinerja WHERE karyawan_id = 'EMP-014'")[0][0]
         self.assertTrue(catatan.startswith("22 hari kerja efektif"), catatan)
 
-    # ---------- reset ----------
+    def ajukan_cuti(self, client="scm", **ubah):
+        body = {"sumber": "SCM", "id_pegawai": "EMP-011", "jenis_cuti": "tahunan", "tanggal_mulai": "2027-01-11",
+                "tanggal_selesai": "2027-01-13", "alasan": "Liburan keluarga", **ubah}
+        return self.c.post("/v1/cuti", json=body, headers=self.token(client))
+
+    def test_pengajuan_cuti_lewat_api(self):
+        r = self.ajukan_cuti()
+        self.assertEqual(r.status_code, 201, r.get_json())
+        j = r.get_json()
+        self.assertEqual((j["id_cuti"], j["id_pegawai"], j["nama"], j["status"], j["sumber"]),
+                         ("CUT-0001", "EMP-011", "Dimas Pratama", "diajukan", "scm"))
+        dobel = self.ajukan_cuti()
+        self.assertEqual((dobel.status_code, dobel.get_json()["id_cuti"]), (409, "CUT-0001"))
+        self.assertEqual(self.ajukan_cuti(tanggal_mulai="2027-01-13", tanggal_selesai="2027-01-15").status_code, 409)
+        self.assertEqual(self.ajukan_cuti(client="crm").status_code, 401)
+        for salah in ({"jenis_cuti": "liburan"}, {"tanggal_selesai": "2027-01-01"}, {"tanggal_mulai": "2026-12-30"},
+                      {"tanggal_mulai": "11-01-2027"}, {"jenis_cuti": ""}):
+            self.assertEqual(self.ajukan_cuti(**salah).status_code, 400, salah)
+        self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-999").status_code, 404)
+        self.assertEqual(self.c.post("/v1/cuti", data="x", headers=self.token("scm")).status_code, 400)
+        # Kartika sudah tercatat cuti sampai 31 Des (dari seed)
+        kartika = self.ajukan_cuti(id_pegawai="EMP-010", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-02")
+        self.assertEqual(kartika.status_code, 400)
+        self.assertIn("sudah tercatat cuti", kartika.get_json()["error"])
+
+        h = self.token("scm")
+        riwayat = self.c.get("/v1/cuti?id_pegawai=EMP-011", headers=h).get_json()
+        self.assertEqual([(c["id_cuti"], c["status"]) for c in riwayat["cuti"]], [("CUT-0001", "diajukan")])
+        dari_hr = self.c.get("/v1/cuti?id_pegawai=EMP-010", headers=h).get_json()["cuti"]
+        self.assertEqual([(c["id_cuti"][:4], c["status"], c["sumber"]) for c in dari_hr], [("HRM-", "disetujui", "hrm")])
+        self.assertEqual(self.c.get("/v1/cuti", headers=h).status_code, 400)
+        self.assertEqual(self.c.get("/v1/cuti?id_pegawai=EMP-999", headers=h).status_code, 404)
+        self.assertEqual(self.c.get("/v1/cuti?id_pegawai=EMP-011", headers=self.token("crm")).status_code, 401)
+
+    def test_persetujuan_cuti_di_hrm(self):
+        self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-012", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-02").status_code, 201)
+        self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-011").status_code, 201)
+        self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-013").status_code, 201)
+        self.assertIn("CUT-0001", self.c.get("/absensi").get_data(as_text=True))
+
+        # Mulai hari ini: cuti tercatat dan status langsung cuti
+        self.form("/pengajuan-cuti/CUT-0001/setujui", catatan_hr="Sudah koordinasi")
+        self.assertIn("status menjadi cuti", self._flash())
+        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-012'")[0][0], "cuti")
+        c = self.query("SELECT * FROM cuti WHERE karyawan_id = 'EMP-012'")[0]
+        self.assertEqual((c["tanggal_mulai"], c["tanggal_selesai"]), ("2026-12-31", "2027-01-02"))
+        self.assertIn("CUT-0001", c["keterangan"])
+        r = self.c.get("/v1/cuti?id_pegawai=EMP-012", headers=self.token("scm")).get_json()["cuti"]
+        self.assertEqual([(x["id_cuti"], x["status"], x["catatan_hr"]) for x in r], [("CUT-0001", "disetujui", "Sudah koordinasi")])
+        # Jihan cuti, jadi tugas LIS jatuh ke Dimas
+        self.assertEqual(self.tugas("scm", "LIS", "R1").get_json()["karyawan_id"], "EMP-011")
+
+        # Cuti di masa depan: tercatat, status belum berubah
+        self.form("/pengajuan-cuti/CUT-0002/setujui")
+        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-011'")[0][0], "aktif")
+        self.assertEqual(self.query("SELECT COUNT(*) FROM cuti WHERE karyawan_id = 'EMP-011'")[0][0], 1)
+
+        self.form("/pengajuan-cuti/CUT-0003/tolak", catatan_hr="Tim sedang kurang orang")
+        self.assertEqual(self.query("SELECT status, catatan_hr FROM pengajuan_cuti WHERE id_cuti = 'CUT-0003'")[0][:],
+                         ("ditolak", "Tim sedang kurang orang"))
+        self.form("/pengajuan-cuti/CUT-0003/setujui")
+        self.assertIn("sudah ditolak", self._flash())
+        self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-013").status_code, 201)  # yang ditolak tidak menghalangi
+
+        # Akhiri cuti menghapus catatan cuti yang mulai hari ini; pengajuan tetap tercatat disetujui
+        self.form("/karyawan/EMP-012/status", status="aktif")
+        self.assertEqual(self.query("SELECT status, cuti_id FROM pengajuan_cuti WHERE id_cuti = 'CUT-0001'")[0][:],
+                         ("disetujui", None))
+
+        self.form("/reset")
+        self.assertEqual(self.query("SELECT COUNT(*) FROM pengajuan_cuti")[0][0], 0)
+
     def test_reset_demo(self):
         self.tugas("scm", "LIS", "R1")
         self.form("/lowongan", divisi_id="SUP", jabatan="Agent", kuota="1")
@@ -371,7 +436,6 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual(self.c.get("/").status_code, 302)
         self.assertEqual(self.c.get("/status-koneksi").get_json(), {"crm": False, "scm": False, "keuangan": True})
 
-    # ---------- login tampilan web ----------
     def test_login_wajib_untuk_halaman_web(self):
         tamu = self.app.test_client()
         r = tamu.get("/penggajian?periode=2026-12")
@@ -407,7 +471,6 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("Terlalu banyak percobaan", r.get_data(as_text=True))
 
-    # ---------- bantu flash ----------
     def _flash(self):
         with self.c.session_transaction() as s:
             pesan = " ".join(p for _, p in s.get("_flashes", []))

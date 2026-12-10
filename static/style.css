@@ -166,10 +166,10 @@ td.angka, th.angka { text-align: right; font-variant-numeric: tabular-nums; whit
 }
 .lencana i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .lencana.aktif, .lencana.selesai, .lencana.terkirim, .lencana.dibayar, .lencana.buka, .lencana.diterima,
-.lencana.sangat_baik, .lencana.baik, .lencana.hadir { background: var(--utama-muda); color: var(--utama); }
+.lencana.sangat_baik, .lencana.baik, .lencana.hadir, .lencana.disetujui { background: var(--utama-muda); color: var(--utama); }
 .lencana.cuti, .lencana.dikerjakan, .lencana.menunggu_bayar, .lencana.belum_dikirim, .lencana.cukup,
 .lencana.seleksi, .lencana.wawancara, .lencana.izin, .lencana.sakit { background: var(--kuning-muda); color: var(--kuning); }
-.lencana.baru, .lencana.melamar { background: var(--biru-muda); color: var(--biru); }
+.lencana.baru, .lencana.melamar, .lencana.diajukan { background: var(--biru-muda); color: var(--biru); }
 .lencana.keluar, .lencana.gagal, .lencana.ditolak, .lencana.kurang, .lencana.alpa, .lencana.tutup { background: var(--merah-muda); color: var(--merah); }
 .lencana.tidak_dinilai { background: #eef1f6; color: var(--redup); }
 .chip { display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; }

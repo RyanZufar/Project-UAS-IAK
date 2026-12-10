@@ -10,8 +10,6 @@ KETERANGAN_ABSENSI = ("hadir", "izin", "sakit", "alpa")
 KOLOM_PUBLIK = "k.karyawan_id, k.nama, k.divisi_id AS divisi, k.jabatan, k.status, k.email"
 
 
-# ---------- dibaca sistem lain (tanpa data gaji) ----------
-
 def daftar_publik(divisi=None, status=None):
     conn = get_db()
     syarat, nilai = [], []
@@ -37,8 +35,6 @@ def detail_publik(karyawan_id):
         raise GagalLayanan(f"Karyawan {karyawan_id} tidak ditemukan", 404)
     return dict(row)
 
-
-# ---------- dipakai tampilan HRM ----------
 
 def daftar_divisi():
     return get_db().execute("SELECT * FROM divisi ORDER BY urutan").fetchall()

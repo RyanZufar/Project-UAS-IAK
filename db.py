@@ -44,6 +44,22 @@ CREATE TABLE IF NOT EXISTS cuti (
     CHECK (tanggal_selesai >= tanggal_mulai)
 );
 
+CREATE TABLE IF NOT EXISTS pengajuan_cuti (
+    id_cuti          TEXT PRIMARY KEY,
+    karyawan_id      TEXT NOT NULL REFERENCES karyawan(karyawan_id),
+    jenis_cuti       TEXT NOT NULL,
+    tanggal_mulai    TEXT NOT NULL,
+    tanggal_selesai  TEXT NOT NULL,
+    alasan           TEXT,
+    sumber           TEXT NOT NULL,
+    status           TEXT NOT NULL CHECK (status IN ('diajukan', 'disetujui', 'ditolak')),
+    catatan_hr       TEXT,
+    diajukan_pada    TEXT NOT NULL,
+    diputuskan_pada  TEXT,
+    cuti_id          INTEGER REFERENCES cuti(cuti_id) ON DELETE SET NULL,
+    CHECK (tanggal_selesai >= tanggal_mulai)
+);
+
 CREATE TABLE IF NOT EXISTS tugas (
     tugas_id      TEXT PRIMARY KEY,
     ref           TEXT NOT NULL,
@@ -162,7 +178,7 @@ CREATE TABLE IF NOT EXISTS token (
 # Urutan hapus saat reset (anak dulu baru induk). Tabel token sengaja tidak dihapus.
 TABEL_TRANSAKSI = (
     "pelamar", "lowongan", "detail_penggajian", "antrean_kirim", "penggajian",
-    "penilaian_kinerja", "nilai_atasan", "kpi_periode", "tugas", "absensi", "cuti", "log_api",
+    "penilaian_kinerja", "nilai_atasan", "kpi_periode", "tugas", "absensi", "pengajuan_cuti", "cuti", "log_api",
     "karyawan", "divisi",
 )
 

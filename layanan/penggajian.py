@@ -40,7 +40,7 @@ def hitung_gaji(periode):
 
         detail, per_divisi = [], {}
         for k in daftar:
-            b = bonus.get(k["karyawan_id"], 0)  # tanpa baris KPI berarti bonus 0
+            b = bonus.get(k["karyawan_id"], 0)
             total = k["gaji_pokok"] + k["tunjangan"] + b
             detail.append((k["karyawan_id"], k["nama"], k["divisi_id"], k["gaji_pokok"], k["tunjangan"], b, total))
             per_divisi[k["divisi_id"]] = per_divisi.get(k["divisi_id"], 0) + total
@@ -48,8 +48,7 @@ def hitung_gaji(periode):
         isi = {"ref": penggajian_id, "periode": periode, "jumlah_karyawan": len(detail),
                "jumlah": sum(d[-1] for d in detail),
                "rincian_divisi": [{"divisi": d, "jumlah": j} for d, j in per_divisi.items()],
-               # Slip gaji per orang, dibaca SCM lewat GET /v1/gaji?id_pegawai= di Keuangan. Keuangan memeriksa
-               # total = gaji_pokok + tunjangan - potongan, jadi bonus KPI dijumlahkan ke tunjangan.
+               # Keuangan memeriksa total = gaji_pokok + tunjangan - potongan, jadi bonus KPI masuk ke tunjangan.
                "rincian_pegawai": [{"id_pegawai": kid, "nama": nama, "divisi": div, "gaji_pokok": pokok,
                                     "tunjangan": tunj + bonus_kpi, "potongan": 0, "bonus_kpi": bonus_kpi,
                                     "total": total}

@@ -17,8 +17,7 @@ def create_app(cfg=None):
     app = Flask(__name__)
     app.config["HRM"] = cfg
     app.secret_key = cfg.get("secret_key_flask") or "hrm-dev"
-    # Sesi login tampilan web: berlaku 8 jam; SameSite=Lax mencegah situs lain mengirim form atas nama
-    # petugas yang sedang login.
+    # SameSite=Lax mencegah situs lain mengirim form atas nama petugas yang sedang login.
     app.config.update(PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
                       SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True)
     app.json.sort_keys = False
