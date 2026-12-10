@@ -1,7 +1,8 @@
 """Mock (tiruan) server Keuangan untuk menguji HRM selama sistem Keuangan asli belum siap (GD bagian 10).
 
 Hanya meniru bagian kontrak yang berhubungan dengan HRM:
-  POST /oauth/token, GET /v1/health, POST /v1/penggajian (201 / 409), GET /v1/laporan/laba-rugi,
+  POST /oauth/token, GET /v1/health, POST /v1/penggajian (201 / 409), GET /v1/penggajian/{id}/pdf,
+  GET /v1/laporan/laba-rugi,
   dan halaman kecil dengan tombol "Bayar gaji" yang memanggil PUT /v1/penggajian/{id}/status di HRM.
 
 Pengaturan dibaca dari config.json HRM, jadi tidak perlu diisi dua kali:
@@ -16,7 +17,7 @@ from datetime import date
 from urllib.parse import urlparse
 
 import requests
-from flask import Flask, jsonify, redirect, render_template_string, request
+from flask import Flask, Response, jsonify, redirect, render_template_string, request
 
 HALAMAN = """<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Mock Keuangan</title>
 <style>body{font-family:system-ui,sans-serif;margin:24px;background:#f6f7f9;color:#1f2933}
@@ -33,6 +34,27 @@ button{padding:6px 12px;cursor:pointer}</style></head><body>
 {% else %}dibayar {{ p.dibayar_pada }}{% endif %}</td></tr>
 {% else %}<tr><td colspan="6">Belum ada pengajuan gaji dari HRM.</td></tr>{% endfor %}</table>
 </body></html>"""
+
+
+def _pdf_sederhana(teks):
+    """PDF satu halaman berisi satu baris teks, cukup untuk menguji tombol unduh di HRM."""
+    teks = teks.replace("\\", "").replace("(", "").replace(")", "")
+    isi = f"BT /F1 14 Tf 72 760 Td ({teks}) Tj ET".encode("latin-1", "replace")
+    objek = [b"<< /Type /Catalog /Pages 2 0 R >>",
+             b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
+             b"/Resources << /Font << /F1 5 0 R >> >> >>",
+             b"<< /Length " + str(len(isi)).encode() + b" >>\nstream\n" + isi + b"\nendstream",
+             b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    hasil, posisi = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objek, start=1):
+        posisi.append(len(hasil))
+        hasil += f"{i} 0 obj\n".encode() + o + b"\nendobj\n"
+    xref = len(hasil)
+    hasil += f"xref\n0 {len(objek) + 1}\n0000000000 65535 f \n".encode()
+    hasil += b"".join(f"{p:010d} 00000 n \n".encode() for p in posisi)
+    hasil += f"trailer\n<< /Size {len(objek) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(hasil)
 
 
 def create_app(secret_hrm, hrm_base_url=None, secret_keuangan_di_hrm=None):
@@ -85,6 +107,17 @@ def create_app(secret_hrm, hrm_base_url=None, secret_keuangan_di_hrm=None):
             return jsonify(error=f"Penggajian dengan ref {d['ref']} dari hrm sudah tercatat"), 409
         penggajian[d["ref"]] = {**d, "status": "menunggu_bayar", "dibayar_pada": None}
         return jsonify(status="menunggu_bayar"), 201
+
+    @app.get("/v1/penggajian/<ref>/pdf")
+    def pdf_penggajian(ref):
+        if not butuh_token():
+            return jsonify(error="Token tidak ada, salah, atau sudah kedaluwarsa"), 401
+        p = penggajian.get(ref)
+        if not p:
+            return jsonify(error=f"penggajian {ref} tidak ditemukan"), 404
+        judul = "Bukti pembayaran" if p["status"] == "dibayar" else "Voucher utang gaji"
+        return Response(_pdf_sederhana(f"{judul} {ref} Rp{p['jumlah']}"), mimetype="application/pdf",
+                        headers={"Content-Disposition": f"attachment; filename={ref}.pdf"})
 
     @app.get("/v1/laporan/laba-rugi")
     def laba_rugi():

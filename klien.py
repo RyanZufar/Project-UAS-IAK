@@ -89,6 +89,34 @@ def panggil(nama, metode, path, json=None, ref=None):
     raise AssertionError("tidak tercapai")
 
 
+def unduh(nama, path):
+    """GET file (misalnya PDF) dari sistem lain dengan token yang sama seperti panggil().
+    Mengembalikan (isi_bytes, None) atau (None, pesan_kesalahan)."""
+    s = _sistem(nama)
+    for percobaan in (1, 2):
+        token, gagal = _ambil_token(nama, s, paksa_baru=percobaan == 2)
+        if gagal:
+            return None, gagal.pesan
+        try:
+            r = _kirim("GET", s["base_url"] + path, timeout=_timeout(),
+                       headers={**HEADER_NGROK, "Authorization": f"Bearer {token}"})
+        except requests.RequestException as e:
+            catat("keluar", nama, "GET", path, None, 502, _ringkas(e))
+            return None, f"{nama.capitalize()} tidak dapat dihubungi: {_ringkas(e)}"
+        catat("keluar", nama, "GET", path, None, r.status_code)
+        if r.status_code == 401 and percobaan == 1:
+            _token_cache.pop(nama, None)
+            continue
+        break
+    if r.status_code == 200 and r.content.startswith(b"%PDF"):
+        return r.content, None
+    body = _baca_json(r)
+    pesan = body.get("error") if isinstance(body, dict) else None
+    if r.status_code == 200:
+        pesan = "jawaban bukan file PDF"
+    return None, f"{nama.capitalize()} menjawab {r.status_code}" + (f": {pesan}" if pesan else "")
+
+
 def status_koneksi():
     """Lampu koneksi ke CRM, SCM, Keuangan dari GET /v1/health (tidak dicatat di log)."""
     cfg = current_app.config["HRM"]

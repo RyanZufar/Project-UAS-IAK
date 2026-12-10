@@ -26,7 +26,7 @@ SECRET = {"crm": "s-crm", "scm": "s-scm", "keuangan": "s-keu", "demo": "s-demo"}
 class _Resp:
     def __init__(self, r):
         self.status_code = r.status_code
-        self._data = r.get_data()
+        self._data = self.content = r.get_data()
 
     def json(self):
         return json.loads(self._data)
@@ -144,12 +144,21 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual(self.c.get("/v1/tugas/TSK-9999", headers=self.token("scm")).status_code, 404)
 
     def test_status_tugas_hanya_maju(self):
-        self.tugas("scm", "LIS", "R1")
+        self.tugas("crm", "SUP", "R1")
         self.form("/tugas/TSK-0001/status")
         self.form("/tugas/TSK-0001/status")
         row = self.query("SELECT status, waktu_selesai FROM tugas")[0]
         self.assertEqual(row["status"], "selesai")
         self.assertTrue(row["waktu_selesai"].startswith("2026-12-31"))
+
+    def test_tugas_scm_tidak_dimajukan_dari_web(self):
+        self.tugas("scm", "LIS", "NEG-0001")
+        self.form("/tugas/TSK-0001/status")
+        self.assertIn("diperbarui otomatis oleh SCM", self._flash())
+        self.assertEqual(self.query("SELECT status FROM tugas")[0][0], "baru")
+        halaman = self.c.get("/tugas").get_data(as_text=True)
+        self.assertIn("Diperbarui SCM", halaman)
+        self.assertNotIn("Mulai kerjakan", halaman)
 
     def ubah_status(self, tugas_id, client="scm", **body):
         return self.c.put(f"/v1/tugas/{tugas_id}/status", json=body, headers=self.token(client))
@@ -223,8 +232,7 @@ class UjiHRM(unittest.TestCase):
         self.tugas("scm", "LIS", "R1", tenggat="2026-12-31")          # Dimas, nanti selesai tepat waktu
         self.tugas("scm", "LIS", "R2", tenggat="2026-12-20")          # Dimas, dibatalkan -> tidak dihitung
         self.tugas("crm", "SUP", "T1", tenggat="2026-12-20")          # Lukman, terbuka & lewat tenggat
-        self.form("/tugas/TSK-0001/status")
-        self.form("/tugas/TSK-0001/status")
+        self.ubah_status("TSK-0001", status="selesai", hasil="berhasil")
         self.ubah_status("TSK-0002", status="selesai", hasil="dibatalkan")
         self.form("/absensi", karyawan_id="EMP-011", tanggal="2026-12-02", keterangan="alpa")
         self.form("/absensi", karyawan_id="EMP-011", tanggal="2026-12-03", keterangan="sakit")
@@ -282,6 +290,31 @@ class UjiHRM(unittest.TestCase):
 
         self.form("/penggajian/2026-12/cek-beban")
         self.assertIn("Cocok", self._flash())
+
+    def test_unduh_pdf_dari_keuangan(self):
+        self.siap_kirim()
+        r = self.c.get("/penggajian/2026-12/pdf")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("belum terkirim", self._flash())
+        self.assertIn("Unduh voucher gaji (PDF)", self.c.get("/penggajian?periode=2026-12").get_data(as_text=True))
+
+        self.form("/penggajian/2026-12/kirim")
+        r = self.c.get("/penggajian/2026-12/pdf")
+        self.assertEqual((r.status_code, r.mimetype), (200, "application/pdf"))
+        self.assertTrue(r.data.startswith(b"%PDF"))
+        self.assertIn(b"Voucher utang gaji", r.data)
+        self.assertIn("GAJI-2026-12.pdf", r.headers["Content-Disposition"])
+        log = self.query("SELECT metode, endpoint, status_code FROM log_api WHERE arah = 'keluar' ORDER BY log_id DESC")[0]
+        self.assertEqual(tuple(log), ("GET", "/v1/penggajian/GAJI-2026-12/pdf", 200))
+
+        self.c.put("/v1/penggajian/GAJI-2026-12/status", json={"status": "dibayar", "dibayar_pada": "2026-12-25"},
+                   headers=self.token("keuangan"))
+        self.assertIn("Unduh bukti bayar (PDF)", self.c.get("/penggajian?periode=2026-12").get_data(as_text=True))
+
+        self.transpor.mati = True
+        r = self.c.get("/penggajian/2026-12/pdf")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("tidak dapat dihubungi", self._flash())
 
     def test_rincian_pegawai_dikirim_ke_keuangan(self):
         self.semua_skor(5)  # K = 100, A = 100 -> sangat baik, bonus 10%

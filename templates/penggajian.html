@@ -54,6 +54,10 @@
     <form class="sebaris" method="post" action="{{ url_for('web.cek_beban', periode=periode) }}">
       <button class="kedua" {{ 'disabled' if not p }}>{{ ikon('cek', 16) }} Cek beban gaji di Keuangan</button>
     </form>
+    <form class="sebaris" method="get" action="{{ url_for('web.unduh_pdf_gaji', periode=periode) }}">
+      <button class="kedua" {{ 'disabled' if st != 'terkirim' }}>{{ ikon('unduh', 16) }}
+        {{ 'Unduh bukti bayar (PDF)' if p and p.status == 'dibayar' else 'Unduh voucher gaji (PDF)' }}</button>
+    </form>
   </div>
 </div>
 

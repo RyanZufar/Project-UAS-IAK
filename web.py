@@ -1,6 +1,9 @@
 """Tampilan web HRM. Tombol memanggil server HRM sendiri; server HRM yang memanggil sistem lain
 dengan token. Halaman tampilan tidak memerlukan token (GD bagian 9)."""
-from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
+import io
+
+from flask import (Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, session,
+                   url_for)
 
 import auth_web
 import klien
@@ -229,7 +232,7 @@ def tolak_cuti(id_cuti):
 
 @bp.get("/tugas")
 def tugas():
-    return render_template("tugas.html", tugas=svc_tugas.daftar_tugas())
+    return render_template("tugas.html", tugas=svc_tugas.daftar_tugas(), otomatis=svc_tugas.status_dari_pengirim())
 
 
 @bp.post("/tugas/<tugas_id>/status")
@@ -300,6 +303,15 @@ def kirim_ulang_gaji(periode):
 @bp.post("/penggajian/<periode>/cek-beban")
 def cek_beban(periode):
     return _hasil_berpesan(lambda: svc_gaji.cek_beban_gaji(periode), periode)
+
+
+@bp.get("/penggajian/<periode>/pdf")
+def unduh_pdf_gaji(periode):
+    hasil = _jalankan(lambda: svc_gaji.unduh_pdf(periode))
+    if not hasil:
+        return redirect(url_for("web.penggajian", periode=periode))
+    isi, nama = hasil
+    return send_file(io.BytesIO(isi), mimetype="application/pdf", as_attachment=True, download_name=nama)
 
 
 @bp.get("/status-koneksi")

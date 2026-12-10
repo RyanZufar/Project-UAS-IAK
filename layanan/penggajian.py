@@ -160,6 +160,19 @@ def cek_beban_gaji(periode):
                    + " Wajar bila gaji belum dikirim atau belum dicatat Keuangan.")
 
 
+def unduh_pdf(periode):
+    """PDF penggajian dari Keuangan: voucher utang gaji sebelum dibayar, bukti pembayaran sesudahnya."""
+    row = _data(get_db(), periode)
+    if not row:
+        raise GagalLayanan(f"Gaji periode {periode} belum dihitung")
+    if row["status_kirim"] != "terkirim":
+        raise GagalLayanan(f"{row['penggajian_id']} belum terkirim ke Keuangan, jadi PDF-nya belum ada")
+    isi, kesalahan = klien.unduh("keuangan", f"/v1/penggajian/{row['penggajian_id']}/pdf")
+    if kesalahan:
+        raise GagalLayanan(f"PDF {row['penggajian_id']} tidak bisa diunduh. {kesalahan}", 502)
+    return isi, f"{row['penggajian_id']}.pdf"
+
+
 def data_penggajian(periode):
     conn = get_db()
     row = _data(conn, periode)
