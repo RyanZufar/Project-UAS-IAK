@@ -29,7 +29,7 @@
           <td style="min-width:220px">{{ t.judul }}</td>
           <td><div class="orang">{{ avatar(t.nama_karyawan, True) }}<div><b>{{ t.nama_karyawan }}</b><small>{{ t.karyawan_id }}</small></div></div></td>
           <td class="nowrap">{{ t.tenggat }}</td>
-          <td>{{ lencana(t.status) }}{% if t.hasil %} {{ lencana(t.hasil) }}{% endif %}
+          <td>{% if t.hasil %}{{ lencana(t.hasil, 'selesai · ' ~ t.hasil) }}{% else %}{{ lencana(t.status) }}{% endif %}
             {% if t.waktu_selesai %}<div class="redup kecil">{{ t.waktu_selesai }}</div>{% endif %}
             {% if t.catatan %}<div class="kecil">{{ t.catatan }}</div>{% endif %}</td>
           <td>
