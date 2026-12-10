@@ -149,6 +149,20 @@ def _ganti_status(conn, lama, baru):
                         AND tanggal_selesai >= ?""", (kemarin, lama["karyawan_id"], hari, hari))
 
 
+def mulai_cuti_terjadwal(conn=None):
+    """Karyawan aktif yang catatan cutinya sudah mulai (hari ini masuk rentang cuti) otomatis berstatus cuti.
+    Mengakhiri cuti tetap lewat tombol Akhiri cuti, karena cuti dari data awal hanya tercatat sampai akhir
+    periode demo."""
+    conn = conn or get_db()
+    hari = waktu.hari_ini().isoformat()
+    syarat = """status = 'aktif' AND EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id
+                                             AND c.tanggal_mulai <= ? AND c.tanggal_selesai >= ?)"""
+    if not conn.execute(f"SELECT 1 FROM karyawan WHERE {syarat} LIMIT 1", (hari, hari)).fetchone():
+        return 0
+    with transaksi(conn):
+        return conn.execute(f"UPDATE karyawan SET status = 'cuti' WHERE {syarat}", (hari, hari)).rowcount
+
+
 def cuti_berjalan(conn, karyawan_id, tanggal):
     """Catatan cuti yang mencakup tanggal tersebut, atau None."""
     return conn.execute(

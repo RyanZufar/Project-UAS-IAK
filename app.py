@@ -9,6 +9,7 @@ from flask import Flask, jsonify, request
 import db
 import konfigurasi
 from api import bp as api_bp
+from layanan.karyawan import mulai_cuti_terjadwal
 from web import bp as web_bp
 
 
@@ -26,6 +27,11 @@ def create_app(cfg=None):
     db.init_app(app)
     app.register_blueprint(api_bp)
     app.register_blueprint(web_bp)
+
+    @app.before_request
+    def _cuti_terjadwal():
+        if request.endpoint != "static":
+            mulai_cuti_terjadwal()
 
     def _api():
         return request.path.startswith(("/v1/", "/oauth/"))

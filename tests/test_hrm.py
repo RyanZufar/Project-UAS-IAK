@@ -439,6 +439,21 @@ class UjiHRM(unittest.TestCase):
         catatan = self.query("SELECT catatan FROM penilaian_kinerja WHERE karyawan_id = 'EMP-014'")[0][0]
         self.assertTrue(catatan.startswith("22 hari kerja efektif"), catatan)
 
+    def test_cuti_terjadwal_mulai_otomatis(self):
+        self.form("/cuti", karyawan_id="EMP-011", tanggal_mulai="2027-01-04", tanggal_selesai="2027-01-05")
+        self.c.get("/karyawan")
+        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-011'")[0][0], "aktif")
+        # Cuti yang tanggalnya sudah tiba: status ikut cuti tanpa menekan Mulai cuti
+        self.form("/cuti", karyawan_id="EMP-011", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-02")
+        self.c.get("/karyawan")
+        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-011'")[0][0], "cuti")
+        self.assertEqual(self.tugas("scm", "LIS", "R1").status_code, 400)  # Kartika & Dimas cuti, Jihan manager
+        # Akhiri cuti tetap manual dan tidak dibatalkan lagi oleh sinkron otomatis
+        self.form("/karyawan/EMP-011/status", status="aktif")
+        self.c.get("/karyawan")
+        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-011'")[0][0], "aktif")
+        self.assertEqual(self.tugas("scm", "LIS", "R2").get_json()["karyawan_id"], "EMP-011")
+
     def ajukan_cuti(self, client="scm", **ubah):
         body = {"sumber": "SCM", "id_pegawai": "EMP-011", "jenis_cuti": "tahunan", "tanggal_mulai": "2027-01-11",
                 "tanggal_selesai": "2027-01-13", "alasan": "Liburan keluarga", **ubah}
