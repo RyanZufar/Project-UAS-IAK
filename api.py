@@ -76,6 +76,12 @@ def detail_tugas(tugas_id):
     return jsonify(tugas.ambil_tugas(tugas_id))
 
 
+@bp.put("/v1/tugas/<tugas_id>/status")
+@auth.wajib_token()
+def ubah_status_tugas(tugas_id):
+    return jsonify(tugas.ubah_status_api(tugas_id, _body_json(), g.client_id))
+
+
 @bp.post("/v1/cuti")
 @auth.wajib_token("scm")
 def ajukan_cuti():

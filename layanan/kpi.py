@@ -1,7 +1,7 @@
 """Penilaian kinerja (KPI) per karyawan per periode.
 
 Komponen (skala 0-100):
-  T = tugas selesai tepat tenggat / tugas yang bisa dinilai x 100
+  T = tugas selesai tepat tenggat / tugas yang bisa dinilai x 100 (tugas dengan hasil dibatalkan tidak dihitung)
   K = (hari kerja efektif - alpa) / hari kerja efektif x 100
   A = skor atasan 1-5 x 20
 Nilai akhir: 40% T + 30% K + 30% A bila punya tugas, selain itu 50% K + 50% A.
@@ -147,8 +147,9 @@ def _nilai_dasar(conn, k, periode, hari_ini):
     nilai_k = (efektif - alpa) / efektif * 100
 
     dinilai_t = tepat = 0
-    for t in conn.execute("SELECT status, tenggat, waktu_selesai FROM tugas WHERE karyawan_id = ? AND substr(dibuat_pada, 1, 7) = ?",
-                          (k["karyawan_id"], periode)):
+    for t in conn.execute("""SELECT status, tenggat, waktu_selesai FROM tugas
+                              WHERE karyawan_id = ? AND substr(dibuat_pada, 1, 7) = ?
+                                AND COALESCE(hasil, '') != 'dibatalkan'""", (k["karyawan_id"], periode)):
         if t["status"] == "selesai" or date.fromisoformat(t["tenggat"]) < hari_ini:
             dinilai_t += 1
             if t["status"] == "selesai" and t["waktu_selesai"][:10] <= t["tenggat"]:

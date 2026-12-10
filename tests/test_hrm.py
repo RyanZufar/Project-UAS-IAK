@@ -116,7 +116,8 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.get_json(), {"tugas_id": "TSK-0001", "karyawan_id": "EMP-011",
                                         "nama_karyawan": "Dimas Pratama", "status": "baru"})
-        self.assertEqual(self.tugas("scm", "LIS", "LIC-004-2026-12").get_json()["karyawan_id"], "EMP-012")
+        # Jihan (Licensing Manager) tidak pernah ditunjuk, Kartika sedang cuti
+        self.assertEqual(self.tugas("scm", "LIS", "LIC-004-2026-12").get_json()["karyawan_id"], "EMP-011")
         self.assertEqual(self.tugas("scm", "LIS", "LIC-006-2026-12").get_json()["karyawan_id"], "EMP-011")
         self.assertEqual(self.tugas("crm", "SUP", "TIK-0004").get_json()["karyawan_id"], "EMP-013")
 
@@ -133,6 +134,11 @@ class UjiHRM(unittest.TestCase):
                             json={"ref": "X-4", "dari": "scm", "divisi": "HR", "tenggat": "2026-12-20", "judul": "x"})
         self.assertEqual(tanpa.status_code, 400)
 
+        self.form("/karyawan/EMP-011/mulai-cuti", tanggal_selesai="2027-01-05")
+        hanya_manager = self.tugas("scm", "LIS", "X-5")
+        self.assertEqual(hanya_manager.status_code, 400)
+        self.assertIn("selain manager", hanya_manager.get_json()["error"])
+
         g = self.c.get("/v1/tugas/TSK-0001", headers=self.token("scm")).get_json()
         self.assertEqual((g["ref"], g["divisi"], g["status"]), ("LIC-003-2026-12", "LIS", "baru"))
         self.assertEqual(self.c.get("/v1/tugas/TSK-9999", headers=self.token("scm")).status_code, 404)
@@ -144,6 +150,60 @@ class UjiHRM(unittest.TestCase):
         row = self.query("SELECT status, waktu_selesai FROM tugas")[0]
         self.assertEqual(row["status"], "selesai")
         self.assertTrue(row["waktu_selesai"].startswith("2026-12-31"))
+
+    def ubah_status(self, tugas_id, client="scm", **body):
+        return self.c.put(f"/v1/tugas/{tugas_id}/status", json=body, headers=self.token(client))
+
+    def test_status_tugas_lewat_api(self):
+        self.tugas("scm", "LIS", "NEG-0001")
+        self.assertEqual(self.ubah_status("TSK-0001", client="crm", status="dikerjakan").status_code, 401)
+        for salah in ({"status": "batal"}, {"status": "dikerjakan", "hasil": "berhasil"},
+                      {"status": "selesai", "hasil": "sukses"}, {"status": "selesai", "catatan": "x" * 501},
+                      {"status": "selesai", "catatan": 5}, {}):
+            self.assertEqual(self.ubah_status("TSK-0001", **salah).status_code, 400, salah)
+        self.assertEqual(self.c.put("/v1/tugas/TSK-0001/status", data="x", headers=self.token("scm")).status_code, 400)
+        self.assertEqual(self.ubah_status("TSK-9999", status="dikerjakan").status_code, 404)
+
+        r = self.ubah_status("TSK-0001", status="dikerjakan")
+        self.assertEqual((r.status_code, r.get_json()["status"]), (200, "dikerjakan"))
+        ulang = self.ubah_status("TSK-0001", status="dikerjakan")
+        self.assertEqual((ulang.status_code, ulang.get_json()["status"]), (409, "dikerjakan"))
+
+        r = self.ubah_status("TSK-0001", status="selesai", hasil="berhasil", catatan="Kontrak baru LIC-008")
+        j = r.get_json()
+        self.assertEqual((r.status_code, j["status"], j["hasil"], j["catatan"]),
+                         (200, "selesai", "berhasil", "Kontrak baru LIC-008"))
+        self.assertTrue(j["waktu_selesai"].startswith("2026-12-31"))
+        self.assertEqual(self.ubah_status("TSK-0001", status="selesai", hasil="gagal").status_code, 409)
+        self.assertEqual(self.ubah_status("TSK-0001", status="dikerjakan").status_code, 409)
+        self.assertEqual(self.c.get("/v1/tugas/TSK-0001", headers=self.token("scm")).get_json()["hasil"], "berhasil")
+
+        # Dari baru boleh langsung selesai (misalnya negosiasi dibatalkan sebelum dimulai)
+        self.tugas("scm", "LIS", "NEG-0002")
+        r = self.ubah_status("TSK-0002", status="selesai", hasil="dibatalkan", catatan="Pemasok menarik penawaran")
+        self.assertEqual((r.status_code, r.get_json()["hasil"]), (200, "dibatalkan"))
+        halaman = self.c.get("/tugas").get_data(as_text=True)
+        self.assertIn("dibatalkan", halaman)
+        self.assertIn("Pemasok menarik penawaran", halaman)
+        log = self.query("SELECT metode, endpoint, status_code FROM log_api WHERE metode = 'PUT' ORDER BY log_id DESC")[0]
+        self.assertEqual(tuple(log), ("PUT", "/v1/tugas/TSK-0002/status", 200))
+
+    def test_database_lama_mendapat_kolom_baru(self):
+        import sqlite3
+        lama = Path(self.tmp) / "lama.db"
+        conn = sqlite3.connect(lama)
+        conn.execute("""CREATE TABLE tugas (tugas_id TEXT PRIMARY KEY, ref TEXT NOT NULL, dari TEXT NOT NULL,
+                        divisi_id TEXT NOT NULL, karyawan_id TEXT NOT NULL, judul TEXT NOT NULL, tenggat TEXT NOT NULL,
+                        status TEXT NOT NULL, dibuat_pada TEXT NOT NULL, diubah_pada TEXT NOT NULL, waktu_selesai TEXT,
+                        UNIQUE (dari, ref))""")
+        conn.commit()
+        conn.close()
+        cfg = dict(self.app.config["HRM"], database=str(lama))
+        app = create_app(cfg)
+        with app.app_context():
+            from db import get_db
+            kolom = {r["name"] for r in get_db().execute("PRAGMA table_info(tugas)")}
+        self.assertTrue({"hasil", "catatan"} <= kolom)
 
     def test_gaji_tanpa_bonus_sama_dengan_seed(self):
         self.form("/penggajian/2026-12/hitung")
@@ -161,9 +221,11 @@ class UjiHRM(unittest.TestCase):
 
     def test_kpi_dengan_tugas_dan_alpa(self):
         self.tugas("scm", "LIS", "R1", tenggat="2026-12-31")          # Dimas, nanti selesai tepat waktu
-        self.tugas("scm", "LIS", "R2", tenggat="2026-12-20")          # Jihan, terbuka & lewat tenggat
+        self.tugas("scm", "LIS", "R2", tenggat="2026-12-20")          # Dimas, dibatalkan -> tidak dihitung
+        self.tugas("crm", "SUP", "T1", tenggat="2026-12-20")          # Lukman, terbuka & lewat tenggat
         self.form("/tugas/TSK-0001/status")
         self.form("/tugas/TSK-0001/status")
+        self.ubah_status("TSK-0002", status="selesai", hasil="dibatalkan")
         self.form("/absensi", karyawan_id="EMP-011", tanggal="2026-12-02", keterangan="alpa")
         self.form("/absensi", karyawan_id="EMP-011", tanggal="2026-12-03", keterangan="sakit")
         self.semua_skor(4)
@@ -171,10 +233,10 @@ class UjiHRM(unittest.TestCase):
         d = self.query("SELECT * FROM penilaian_kinerja WHERE karyawan_id = 'EMP-011'")[0]
         # 23 hari kerja, 1 sakit -> efektif 22, 1 alpa -> K = 21/22*100 = 95,45; T = 100; A = 80
         self.assertAlmostEqual(d["nilai_k"], 95.45, places=2)
-        self.assertEqual((d["nilai_t"], d["nilai_a"]), (100, 80))
+        self.assertEqual((d["tugas_dinilai"], d["nilai_t"], d["nilai_a"]), (1, 100, 80))
         self.assertAlmostEqual(d["nilai_akhir"], 92.64, places=2)
         self.assertEqual((d["kategori"], d["bonus"]), ("sangat_baik", 1150000))
-        j = self.query("SELECT * FROM penilaian_kinerja WHERE karyawan_id = 'EMP-012'")[0]
+        j = self.query("SELECT * FROM penilaian_kinerja WHERE karyawan_id = 'EMP-013'")[0]
         self.assertEqual(j["nilai_t"], 0)        # 0.4*0 + 0.3*100 + 0.3*80 = 54 -> kurang
         self.assertEqual((j["kategori"], j["bonus"]), ("kurang", 0))
         b = self.query("SELECT * FROM penilaian_kinerja WHERE karyawan_id = 'EMP-002'")[0]
@@ -393,7 +455,7 @@ class UjiHRM(unittest.TestCase):
         self.assertIn("CUT-0001", c["keterangan"])
         r = self.c.get("/v1/cuti?id_pegawai=EMP-012", headers=self.token("scm")).get_json()["cuti"]
         self.assertEqual([(x["id_cuti"], x["status"], x["catatan_hr"]) for x in r], [("CUT-0001", "disetujui", "Sudah koordinasi")])
-        # Jihan cuti, jadi tugas LIS jatuh ke Dimas
+        # Tugas LIS ke Dimas (manager tidak ditunjuk)
         self.assertEqual(self.tugas("scm", "LIS", "R1").get_json()["karyawan_id"], "EMP-011")
 
         # Cuti di masa depan: tercatat, status belum berubah

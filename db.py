@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS tugas (
     dibuat_pada   TEXT NOT NULL,
     diubah_pada   TEXT NOT NULL,
     waktu_selesai TEXT,
+    hasil         TEXT CHECK (hasil IN ('berhasil', 'gagal', 'dibatalkan')),
+    catatan       TEXT,
     UNIQUE (dari, ref)
 );
 
@@ -226,9 +228,19 @@ def init_app(app):
     with app.app_context():
         conn = get_db()
         conn.executescript(SKEMA)
+        _tambah_kolom_baru(conn)
         if conn.execute("SELECT COUNT(*) FROM karyawan").fetchone()[0] == 0:
             with transaksi(conn):
                 muat_seed(conn)
+
+
+def _tambah_kolom_baru(conn):
+    """Database yang dibuat sebelum kolom ini ada ditambah kolomnya tanpa menghapus data."""
+    ada = {r["name"] for r in conn.execute("PRAGMA table_info(tugas)")}
+    if "hasil" not in ada:
+        conn.execute("ALTER TABLE tugas ADD COLUMN hasil TEXT CHECK (hasil IN ('berhasil', 'gagal', 'dibatalkan'))")
+    if "catatan" not in ada:
+        conn.execute("ALTER TABLE tugas ADD COLUMN catatan TEXT")
 
 
 def muat_seed(conn):

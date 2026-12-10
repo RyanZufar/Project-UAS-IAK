@@ -90,8 +90,9 @@ python -m unittest -v
 | `GET /v1/health` | semua | Tanpa token |
 | `GET /v1/karyawan?divisi=&status=` | CRM, SCM | Larik karyawan tanpa data gaji |
 | `GET /v1/karyawan/{id}` | semua | Satu karyawan, 404 bila tidak ada |
-| `POST /v1/tugas` | CRM, SCM | Body `ref`, `dari`, `divisi`, `tenggat`, `judul`. 201 berisi petugas. 409 bila ref ganda (respons memuat `tugas_id`) |
-| `GET /v1/tugas/{id}` | CRM, SCM | Status tugas |
+| `POST /v1/tugas` | CRM, SCM | Body `ref`, `dari`, `divisi`, `tenggat`, `judul`. 201 berisi petugas (karyawan aktif, bukan Manager). 409 bila ref ganda (respons memuat `tugas_id`) |
+| `GET /v1/tugas/{id}` | CRM, SCM | Status tugas, plus `hasil`, `catatan`, `waktu_selesai` |
+| `PUT /v1/tugas/{id}/status` | Pembuat tugas | Body `{"status": "dikerjakan"}` atau `{"status": "selesai", "hasil": "berhasil/gagal/dibatalkan", "catatan": "..."}`. Status hanya maju, boleh langsung ke selesai. 200 berisi tugas, 404, 409 bila status sama atau mundur (respons memuat `status`). Tugas `dibatalkan` tidak dihitung di KPI |
 | `PUT /v1/penggajian/{id}/status` | Keuangan | Body `{"status": "dibayar", "dibayar_pada": "YYYY-MM-DD"}`. Idempoten |
 | `POST /v1/cuti` | SCM | Body `id_pegawai`, `jenis_cuti` (tahunan/sakit/penting/melahirkan/lainnya), `tanggal_mulai`, `tanggal_selesai`, `alasan`. 201 berstatus `diajukan`; petugas HR menyetujui atau menolak di halaman Absensi & Cuti. 409 bila bertabrakan dengan pengajuan lain |
 | `GET /v1/cuti?id_pegawai=` | SCM | Riwayat cuti pegawai: pengajuan lewat API dan cuti yang dicatat langsung HR |
