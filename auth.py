@@ -30,7 +30,7 @@ def terbitkan_token(client_id, client_secret):
 def wajib_token(*client_diizinkan):
     """Dekorator endpoint /v1. Tanpa argumen: semua client bertoken sah boleh memanggil.
     Dengan argumen: hanya client tersebut; client lain dijawab 401 karena 403 tidak ada di
-    daftar kode status kontrak (usulan Tabel 2.3 no. 4)."""
+    daftar kode status kontrak."""
 
     def dekorator(fungsi):
         @wraps(fungsi)

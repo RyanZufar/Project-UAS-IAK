@@ -65,7 +65,7 @@ def daftar_tugas():
 
 
 def majukan_status(tugas_id):
-    """Status hanya maju: baru -> dikerjakan -> selesai; waktu_selesai dicatat otomatis (T13)."""
+    """Status hanya maju: baru -> dikerjakan -> selesai; waktu_selesai dicatat otomatis."""
     conn = get_db()
     with transaksi(conn):
         row = conn.execute("SELECT status FROM tugas WHERE tugas_id = ?", (tugas_id,)).fetchone()

@@ -1,6 +1,6 @@
 """Penggajian: hitung gaji, kirim ke Keuangan, kirim ulang, dan terima status pembayaran.
 
-Dua status dipisah (proposal 2.3.4):
+Dua status dipisah:
   - status bisnis   : menunggu_bayar -> dibayar (hanya diubah oleh PUT dari Keuangan)
   - status pengiriman: belum_dikirim -> terkirim / gagal (hasil POST ke Keuangan)
 """
@@ -31,7 +31,7 @@ def hitung_gaji(periode):
             raise GagalLayanan(f"Penggajian {ada['penggajian_id']} sudah pernah dikirim ke Keuangan, jadi isinya "
                                "dikunci dan tidak bisa dihitung ulang.")
         if not conn.execute("SELECT 1 FROM kpi_periode WHERE periode = ?", (periode,)).fetchone():
-            raise GagalLayanan(f"KPI periode {periode} belum dihitung. Hitung KPI dulu.")  # keputusan no. 17
+            raise GagalLayanan(f"KPI periode {periode} belum dihitung. Hitung KPI dulu.")
         daftar = karyawan_digaji(conn, periode)
         if not daftar:
             raise GagalLayanan(f"Tidak ada karyawan yang digaji pada periode {periode}")
@@ -40,7 +40,7 @@ def hitung_gaji(periode):
 
         detail, per_divisi = [], {}
         for k in daftar:
-            b = bonus.get(k["karyawan_id"], 0)  # T23: tanpa baris KPI berarti bonus 0
+            b = bonus.get(k["karyawan_id"], 0)  # tanpa baris KPI berarti bonus 0
             total = k["gaji_pokok"] + k["tunjangan"] + b
             detail.append((k["karyawan_id"], k["nama"], k["divisi_id"], k["gaji_pokok"], k["tunjangan"], b, total))
             per_divisi[k["divisi_id"]] = per_divisi.get(k["divisi_id"], 0) + total
@@ -76,7 +76,7 @@ def kirim(periode, ulang=False):
     with transaksi(conn):
         row = _data(conn, periode)
         if not row:
-            raise GagalLayanan(f"Gaji periode {periode} belum dihitung. Tekan Hitung gaji dulu.")  # T12
+            raise GagalLayanan(f"Gaji periode {periode} belum dihitung. Tekan Hitung gaji dulu.")
         if row["status_kirim"] == "terkirim":
             raise GagalLayanan(f"{row['penggajian_id']} sudah terkirim ke Keuangan")
         if ulang and row["status_kirim"] != "gagal":
@@ -132,7 +132,7 @@ def terima_status_bayar(penggajian_id, data):
         if row["status"] != "dibayar":
             conn.execute("UPDATE penggajian SET status = 'dibayar', dibayar_pada = ? WHERE penggajian_id = ?",
                          (data["dibayar_pada"], penggajian_id))
-        # T24: kalau Keuangan sudah membayar, berarti datanya sudah sampai.
+        # Kalau Keuangan sudah membayar, berarti datanya sudah sampai.
         conn.execute("""UPDATE antrean_kirim SET status_kirim = 'terkirim', kesalahan_terakhir = NULL, diperbarui_pada = ?
                          WHERE penggajian_id = ? AND status_kirim != 'terkirim'""", (waktu.sekarang(), penggajian_id))
         row = conn.execute("SELECT * FROM penggajian WHERE penggajian_id = ?", (penggajian_id,)).fetchone()

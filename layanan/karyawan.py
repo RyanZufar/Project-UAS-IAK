@@ -10,7 +10,7 @@ KETERANGAN_ABSENSI = ("hadir", "izin", "sakit", "alpa")
 KOLOM_PUBLIK = "k.karyawan_id, k.nama, k.divisi_id AS divisi, k.jabatan, k.status, k.email"
 
 
-# ---------- dibaca sistem lain (tanpa data gaji, usulan Tabel 2.3 no. 5) ----------
+# ---------- dibaca sistem lain (tanpa data gaji) ----------
 
 def daftar_publik(divisi=None, status=None):
     conn = get_db()
@@ -82,7 +82,7 @@ def uang(teks, nama):
 
 
 def tambah_karyawan(form):
-    """Karyawan baru selalu berstatus aktif. Cuti dimulai lewat Mulai cuti supaya tanggalnya tercatat (T37)."""
+    """Karyawan baru selalu berstatus aktif. Cuti dimulai lewat Mulai cuti supaya tanggalnya tercatat."""
     conn = get_db()
     data = validasi_data_karyawan(conn, form)
     with transaksi(conn):
@@ -91,7 +91,7 @@ def tambah_karyawan(form):
 
 
 def buat_karyawan(conn, data, status="aktif"):
-    kid = id_berikutnya(conn, "karyawan", "karyawan_id", "EMP-", 3)  # T16
+    kid = id_berikutnya(conn, "karyawan", "karyawan_id", "EMP-", 3)
     conn.execute(
         """INSERT INTO karyawan (karyawan_id, divisi_id, nama, jabatan, tanggal_masuk, email, status,
                                  gaji_pokok, tunjangan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -125,15 +125,15 @@ def ganti_status(karyawan_id, status_baru):
 
 
 def _ganti_status(conn, lama, baru):
-    """Aturan perubahan status: keluar bersifat final (T15), keluar mengisi tanggal_keluar (T10),
-    kembali dari cuti memendekkan catatan cuti yang sedang berjalan (T25)."""
+    """Aturan perubahan status: keluar bersifat final, keluar mengisi tanggal_keluar,
+    kembali dari cuti memendekkan catatan cuti yang sedang berjalan."""
     if lama["status"] == baru:
         return
     if lama["status"] == "keluar":
         raise GagalLayanan(f"{lama['nama']} sudah berstatus keluar dan tidak dapat diaktifkan kembali")
     hari_ini = waktu.hari_ini()
     if baru == "cuti" and not cuti_berjalan(conn, lama["karyawan_id"], hari_ini.isoformat()):
-        # T37: status cuti harus disertai catatan tanggal cuti, karena KPI membaca tanggal cuti.
+        # Status cuti harus disertai catatan tanggal cuti, karena KPI membaca tanggal cuti.
         raise GagalLayanan(f"Catat tanggal cuti {lama['nama']} dulu: gunakan tombol Mulai cuti di halaman "
                            "Absensi & Cuti, atau catat cuti yang mencakup hari ini.")
     if baru == "keluar":
@@ -158,7 +158,7 @@ def cuti_berjalan(conn, karyawan_id, tanggal):
 
 
 def mulai_cuti(karyawan_id, form):
-    """Tombol Mulai cuti (T37): mencatat cuti dari hari ini sampai tanggal selesai, lalu mengubah status
+    """Tombol Mulai cuti: mencatat cuti dari hari ini sampai tanggal selesai, lalu mengubah status
     menjadi cuti dalam satu transaksi. Bila sudah ada catatan cuti yang mencakup hari ini, catatan itu
     dipakai dan hanya status yang diubah."""
     conn = get_db()

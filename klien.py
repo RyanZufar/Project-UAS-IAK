@@ -90,7 +90,7 @@ def panggil(nama, metode, path, json=None, ref=None):
 
 
 def status_koneksi():
-    """Lampu koneksi ke CRM, SCM, Keuangan dari GET /v1/health (tidak dicatat di log, T26)."""
+    """Lampu koneksi ke CRM, SCM, Keuangan dari GET /v1/health (tidak dicatat di log)."""
     cfg = current_app.config["HRM"]
     target = {n: s["base_url"].rstrip("/") + "/v1/health" for n, s in cfg["sistem_lain"].items()}
     batas = cfg.get("timeout_health_detik", 3)

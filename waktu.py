@@ -40,7 +40,7 @@ def batas_periode(periode):
 
 
 def hari_kerja(awal, akhir):
-    """Daftar hari Senin–Jumat dari awal sampai akhir (inklusif), tanpa daftar libur (T2)."""
+    """Daftar hari Senin–Jumat dari awal sampai akhir (inklusif), tanpa daftar libur."""
     hasil, d = [], awal
     while d <= akhir:
         if d.weekday() < 5:

@@ -1,7 +1,7 @@
-"""Panel log API: mencatat panggilan antarsistem yang masuk dan keluar (T20).
+"""Panel log API: mencatat panggilan antarsistem yang masuk dan keluar.
 
 Token dan client_secret tidak pernah dicatat. Panggilan /v1/health tidak dicatat supaya log tidak
-tertutup oleh pengecekan lampu koneksi yang berjalan tiap 30 detik (T26).
+tertutup oleh pengecekan lampu koneksi yang berjalan tiap 30 detik.
 """
 from flask import current_app
 

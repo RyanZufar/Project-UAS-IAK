@@ -86,7 +86,7 @@ def jadikan_karyawan(pelamar_id, form):
         kid = buat_karyawan(conn, data, "aktif")
         conn.execute("UPDATE pelamar SET karyawan_id = ? WHERE pelamar_id = ?", (kid, pelamar_id))
         tutup = terisi + 1 >= low["kuota"]
-        if tutup:  # keputusan no. 9
+        if tutup:
             conn.execute("UPDATE lowongan SET status = 'tutup' WHERE lowongan_id = ?", (low["lowongan_id"],))
     return kid, tutup
 

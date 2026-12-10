@@ -1,10 +1,10 @@
 """Penilaian kinerja (KPI) per karyawan per periode.
 
 Komponen (skala 0-100):
-  T = tugas selesai tepat tenggat / tugas yang bisa dinilai x 100              (T5)
-  K = (hari kerja efektif - alpa) / hari kerja efektif x 100                  (T1-T3, T22)
-  A = skor atasan 1-5 x 20                                                     (T7)
-Nilai akhir: 40% T + 30% K + 30% A bila punya tugas, selain itu 50% K + 50% A (T6).
+  T = tugas selesai tepat tenggat / tugas yang bisa dinilai x 100
+  K = (hari kerja efektif - alpa) / hari kerja efektif x 100
+  A = skor atasan 1-5 x 20
+Nilai akhir: 40% T + 30% K + 30% A bila punya tugas, selain itu 50% K + 50% A.
 Bonus: >= 90 -> 10% gaji pokok, 75-89 -> 5%, di bawahnya 0, tanpa potongan.
 """
 from datetime import date
@@ -19,7 +19,7 @@ LABEL_KATEGORI = {"sangat_baik": "Sangat baik", "baik": "Baik", "cukup": "Cukup"
 
 def karyawan_digaji(conn, periode):
     """Karyawan yang digaji (dan dinilai) pada periode: sudah masuk sebelum akhir periode dan belum
-    keluar sebelum awal periode. Karyawan keluar tetap digaji di bulan terakhirnya (T10)."""
+    keluar sebelum awal periode. Karyawan keluar tetap digaji di bulan terakhirnya."""
     awal, akhir = waktu.batas_periode(periode)
     return conn.execute(
         """SELECT k.*, d.urutan FROM karyawan k JOIN divisi d USING (divisi_id)
@@ -92,7 +92,7 @@ def hitung_kpi(periode):
                     nilai = 0.4 * h["nilai_t"] + 0.3 * h["nilai_k"] + 0.3 * h["nilai_a"]
                 else:
                     nilai = 0.5 * h["nilai_k"] + 0.5 * h["nilai_a"]
-                kat, persen = kategori(nilai)  # dibandingkan sebelum dibulatkan (T8)
+                kat, persen = kategori(nilai)  # dibandingkan sebelum dibulatkan
                 h.update(nilai_akhir=round(nilai, 2), kategori=kat, persen_bonus=persen,
                          bonus=k["gaji_pokok"] * persen // 100)
                 dinilai += 1
@@ -107,7 +107,7 @@ def hitung_kpi(periode):
         conn.execute("""INSERT INTO kpi_periode (periode, dihitung_pada) VALUES (?, ?)
                         ON CONFLICT (periode) DO UPDATE SET dihitung_pada = excluded.dihitung_pada""",
                      (periode, waktu.sekarang()))
-        # T9: hasil Hitung gaji yang belum dikirim dibatalkan supaya tidak memakai bonus lama.
+        # Hasil Hitung gaji yang belum dikirim dibatalkan supaya tidak memakai bonus lama.
         dibatalkan = conn.execute(
             """DELETE FROM penggajian WHERE periode = ? AND penggajian_id IN
                    (SELECT penggajian_id FROM antrean_kirim WHERE status_kirim = 'belum_dikirim')""",
@@ -122,7 +122,7 @@ def _nilai_dasar(conn, k, periode, hari_ini):
     masuk = date.fromisoformat(k["tanggal_masuk"])
     if awal <= masuk <= akhir:
         return _tidak_dinilai("Masuk di periode ini (belum dinilai di bulan pertama)")
-    batas = min(akhir, hari_ini)  # T22: hari yang belum terjadi tidak dihitung
+    batas = min(akhir, hari_ini)  # hari yang belum terjadi tidak dihitung
     if k["tanggal_keluar"]:
         batas = min(batas, date.fromisoformat(k["tanggal_keluar"]))
     hari = set(waktu.hari_kerja(awal, batas))

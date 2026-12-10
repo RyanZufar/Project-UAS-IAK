@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS token (
 );
 """
 
-# Urutan hapus saat reset (anak dulu baru induk). Tabel token sengaja tidak dihapus (T21).
+# Urutan hapus saat reset (anak dulu baru induk). Tabel token sengaja tidak dihapus.
 TABEL_TRANSAKSI = (
     "pelamar", "lowongan", "detail_penggajian", "antrean_kirim", "penggajian",
     "penilaian_kinerja", "nilai_atasan", "kpi_periode", "tugas", "absensi", "cuti", "log_api",
@@ -217,7 +217,7 @@ def init_app(app):
 
 def muat_seed(conn):
     """Memuat data master dari seed. Karyawan berstatus cuti mendapat catatan cuti sepanjang
-    periode demo karena seed tidak menyimpan tanggal cuti (T4)."""
+    periode demo karena seed tidak menyimpan tanggal cuti."""
     with open(cfg()["seed"], encoding="utf-8") as f:
         seed = json.load(f)
     for i, d in enumerate(seed["divisi"]):
