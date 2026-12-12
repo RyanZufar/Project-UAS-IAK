@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
+{% from "_ui.html" import ikon, lencana, avatar, kosong %}
 {% block judul %}Penggajian{% endblock %}
+{% block subjudul %}Perhitungan slip gaji bulanan, bonus KPI, dan pengiriman batch ke modul Keuangan.{% endblock %}
 {% block aksi_kepala %}
-<form class="baris" method="get">
-  <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8"></label>
+<form class="baris periode-form" method="get">
+  <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8" aria-label="Periode penggajian"></label>
   <button class="kedua">Tampilkan</button>
 </form>
 {% endblock %}
@@ -15,47 +16,73 @@
 <div class="kartu">
   <div class="langkah">
     <div class="{{ 'selesai' if kpi_dihitung else 'sekarang' }}">
-      <span class="bulat">{{ ikon('centang', 14) if kpi_dihitung else '1' }}</span>
-      <span><b>KPI dihitung</b><small>{{ 'siap' if kpi_dihitung else 'buka halaman KPI' }}</small></span></div>
+      <span class="bulat">{{ ikon('centang', 13) if kpi_dihitung else '1' }}</span>
+      <span><b>KPI dihitung</b><small>{{ 'siap' if kpi_dihitung else 'buka halaman KPI' }}</small></span>
+    </div>
     <div class="{{ 'selesai' if p else ('sekarang' if kpi_dihitung else '') }}">
-      <span class="bulat">{{ ikon('centang', 14) if p else '2' }}</span>
-      <span><b>Gaji dihitung</b><small>{{ p.dihitung_pada[:10] if p else 'belum' }}</small></span></div>
+      <span class="bulat">{{ ikon('centang', 13) if p else '2' }}</span>
+      <span><b>Gaji dihitung</b><small>{{ p.dihitung_pada[:10] if p else 'belum' }}</small></span>
+    </div>
     <div class="{{ 'selesai' if st == 'terkirim' else ('gagal' if st == 'gagal' else ('sekarang' if st == 'belum_dikirim' else '')) }}">
-      <span class="bulat">{{ ikon('centang', 14) if st == 'terkirim' else (ikon('silang', 14) if st == 'gagal' else '3') }}</span>
-      <span><b>Terkirim ke Keuangan</b><small>{{ st|replace('_', ' ') if st else 'belum' }}</small></span></div>
+      <span class="bulat">{{ ikon('centang', 13) if st == 'terkirim' else (ikon('silang', 13) if st == 'gagal' else '3') }}</span>
+      <span><b>Terkirim ke Keuangan</b><small>{{ st|replace('_', ' ') if st else 'belum' }}</small></span>
+    </div>
     <div class="{{ 'selesai' if dibayar else ('sekarang' if st == 'terkirim' else '') }}">
-      <span class="bulat">{{ ikon('centang', 14) if dibayar else '4' }}</span>
-      <span><b>Dibayar Keuangan</b><small>{{ p.dibayar_pada if dibayar else 'menunggu' }}</small></span></div>
+      <span class="bulat">{{ ikon('centang', 13) if dibayar else '4' }}</span>
+      <span><b>Dibayar Keuangan</b><small>{{ p.dibayar_pada if dibayar else 'menunggu' }}</small></span>
+    </div>
   </div>
 </div>
 
-<div class="statistik">
-  {{ statistik('Total gaji ' ~ periode, (p.jumlah if p else None)|rupiah, 'uang', 'hijau', ((p.jumlah_karyawan if p else 0) ~ ' karyawan') ) }}
-  {{ statistik('Bonus KPI', (data.detail|sum(attribute='bonus_kpi') if data else None)|rupiah, 'bintang', 'kuning') }}
-  {{ statistik('Status bisnis', p.status|replace('_', ' ') if p else 'belum dihitung', 'penggajian', 'ungu', teks=True) }}
-  {{ statistik('Status pengiriman', st|replace('_', ' ') if st else '-', 'kirim', 'merah' if st == 'gagal' else 'biru', (p.jumlah_percobaan ~ ' kali percobaan') if p else 'belum ada upaya kirim', teks=True) }}
+<div class="ringkas-strip">
+  <div class="ringkas-item">
+    <span class="ringkas-label">Total gaji {{ periode }}</span>
+    <span class="ringkas-nilai">{{ (p.jumlah if p else None)|rupiah }}</span>
+    <span class="ringkas-catatan">{{ p.jumlah_karyawan if p else 0 }} karyawan</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Total bonus KPI</span>
+    <span class="ringkas-nilai">{{ (data.detail|sum(attribute='bonus_kpi') if data else None)|rupiah }}</span>
+    <span class="ringkas-catatan">periode {{ periode }}</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Status bisnis</span>
+    <span class="ringkas-nilai status-wrap">
+      {% if p %}{{ lencana(p.status) }}{% else %}{{ lencana('tidak_dinilai', 'belum dihitung') }}{% endif %}
+    </span>
+    <span class="ringkas-catatan">{{ p.dibayar_pada if dibayar else 'menunggu pembayaran' if p else 'belum ada batch' }}</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Status pengiriman</span>
+    <span class="ringkas-nilai status-wrap">
+      {% if st %}{{ lencana(st) }}{% else %}{{ lencana('tidak_dinilai', 'belum dikirim') }}{% endif %}
+    </span>
+    <span class="ringkas-catatan">{{ (p.jumlah_percobaan ~ ' kali percobaan') if p else 'belum ada upaya kirim' }}</span>
+  </div>
 </div>
 
 {% if p and p.kesalahan_terakhir %}
-<div class="pesan gagal">{{ ikon('peringatan') }}<span><b>Kesalahan terakhir:</b> {{ p.kesalahan_terakhir }}</span></div>
+<div class="pesan gagal" role="alert">{{ ikon('peringatan', 16) }}<span><b>Kesalahan terakhir:</b> {{ p.kesalahan_terakhir }}</span></div>
 {% endif %}
 
-<div class="kartu">
+<div class="bilah-aksi">
   <div class="deret-tombol">
     <form class="sebaris" method="post" action="{{ url_for('web.hitung_gaji', periode=periode) }}">
-      <button {{ 'disabled' if st in ('terkirim', 'gagal') }}>{{ ikon('petir', 16) }} Hitung gaji</button>
+      <button class="{{ 'kedua' if st == 'belum_dikirim' else '' }}" {{ 'disabled' if st in ('terkirim', 'gagal') }}>{{ ikon('petir', 15) }} Hitung gaji</button>
     </form>
     <form class="sebaris" method="post" action="{{ url_for('web.kirim_gaji', periode=periode) }}">
-      <button class="ungu" {{ 'disabled' if st != 'belum_dikirim' }}>{{ ikon('kirim', 16) }} Kirim ke Keuangan</button>
+      <button class="{{ '' if st == 'belum_dikirim' else 'kedua' }}" {{ 'disabled' if st != 'belum_dikirim' }}>{{ ikon('kirim', 15) }} Kirim ke Keuangan</button>
     </form>
     <form class="sebaris" method="post" action="{{ url_for('web.kirim_ulang_gaji', periode=periode) }}">
-      <button class="bahaya" {{ 'disabled' if st != 'gagal' }}>{{ ikon('reset', 16) }} Kirim ulang</button>
+      <button class="{{ 'bahaya-solid' if st == 'gagal' else 'bahaya' }}" {{ 'disabled' if st != 'gagal' }}>{{ ikon('reset', 15) }} Kirim ulang</button>
     </form>
+  </div>
+  <div class="deret-tombol">
     <form class="sebaris" method="post" action="{{ url_for('web.cek_beban', periode=periode) }}">
-      <button class="kedua" {{ 'disabled' if not p }}>{{ ikon('cek', 16) }} Cek beban gaji di Keuangan</button>
+      <button class="kedua" {{ 'disabled' if not p }}>{{ ikon('cek', 15) }} Cek beban gaji di Keuangan</button>
     </form>
     <form class="sebaris" method="get" action="{{ url_for('web.unduh_pdf_gaji', periode=periode) }}">
-      <button class="kedua" {{ 'disabled' if st != 'terkirim' }}>{{ ikon('unduh', 16) }}
+      <button class="kedua" {{ 'disabled' if st != 'terkirim' }}>{{ ikon('unduh', 15) }}
         {{ 'Unduh bukti bayar (PDF)' if p and p.status == 'dibayar' else 'Unduh voucher gaji (PDF)' }}</button>
     </form>
   </div>
@@ -65,26 +92,27 @@
 {% set maks = data.isi.rincian_divisi|map(attribute='jumlah')|max %}
 <div class="grid2">
   <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('kpi') }} Rincian per divisi</h2>
-    <div style="margin-top:12px">
+    <h2 class="judul-kartu">{{ ikon('kpi', 15) }} Rincian per divisi</h2>
+    <div class="divisi-daftar">
     {% for r in data.isi.rincian_divisi %}
       <div class="divisi-baris">
         <span class="chip divisi">{{ r.divisi }}</span>
-        <div class="batang {{ loop.cycle('', 'ungu') }}"><span style="width: {{ (r.jumlah / maks * 100)|round(1) }}%"></span></div>
+        <div class="batang"><span style="width: {{ (r.jumlah / maks * 100)|round(1) }}%"></span></div>
         <b class="angka">{{ r.jumlah|rupiah }}</b>
       </div>
     {% endfor %}
     </div>
   </div>
   <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('kode') }} Isi pesan ke Keuangan</h2>
-    <pre class="json" style="margin-top:12px">{{ data.isi_teks }}</pre>
+    <h2 class="judul-kartu">{{ ikon('kode', 15) }} Isi pesan ke Keuangan</h2>
+    <pre class="json">{{ data.isi_teks }}</pre>
   </div>
 </div>
 
 <div class="kartu rapat">
   <div class="kartu-kepala">
-    <h2 class="judul-kartu">{{ ikon('karyawan') }} Rincian per karyawan</h2>
+    <h2 class="judul-kartu">{{ ikon('karyawan', 15) }} Rincian per karyawan</h2>
+    <span class="kode redup">{{ data.detail|length }} baris</span>
   </div>
   <div class="gulir">
     <table>
@@ -92,11 +120,11 @@
       <tbody>
       {% for d in data.detail %}
         <tr>
-          <td><div class="orang">{{ avatar(d.nama, True) }}<div><b>{{ d.nama }}</b><small>{{ d.karyawan_id }}</small></div></div></td>
+          <td><div class="orang">{{ avatar(d.nama, True) }}<div><b>{{ d.nama }}</b><small class="kode">{{ d.karyawan_id }}</small></div></div></td>
           <td><span class="chip divisi">{{ d.divisi_id }}</span></td>
           <td class="angka">{{ d.gaji_pokok|rupiah }}</td>
           <td class="angka redup">{{ d.tunjangan|rupiah }}</td>
-          <td class="angka">{% if d.bonus_kpi %}<span class="lencana baik"><i></i>{{ d.bonus_kpi|rupiah }}</span>{% else %}<span class="redup">-</span>{% endif %}</td>
+          <td class="angka">{% if d.bonus_kpi %}<span class="lencana baik mono">{{ d.bonus_kpi|rupiah }}</span>{% else %}<span class="redup">-</span>{% endif %}</td>
           <td class="angka tebal">{{ d.total|rupiah }}</td>
         </tr>
       {% endfor %}
@@ -105,6 +133,6 @@
   </div>
 </div>
 {% else %}
-<div class="kartu">{{ kosong('Gaji periode ' ~ periode ~ ' belum dihitung') }}</div>
+<div class="kartu">{{ kosong('Gaji periode ' ~ periode ~ ' belum dihitung', 'Hitung KPI terlebih dahulu di halaman KPI, lalu klik Hitung gaji untuk membentuk rincian periode ini.') }}</div>
 {% endif %}
 {% endblock %}

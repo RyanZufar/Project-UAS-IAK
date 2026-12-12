@@ -8,27 +8,27 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 <div class="tata">
   <aside class="sisi">
     <a class="merek" href="{{ url_for('web.tugas') }}">
-      <span class="merek-logo"><img src="{{ url_for('static', filename='logo-h10-dark.svg') }}" alt="HRM Kelompok 10" width="40" height="40"></span>
+      <span class="merek-logo"><img src="{{ url_for('static', filename='logo-h10.svg') }}" alt="HRM Kelompok 10" width="36" height="36"></span>
       <span><b>HRM</b><small>Platform Streaming Musik</small></span>
     </a>
 
     {% set ikon_menu = {'web.rekrutmen': 'rekrutmen', 'web.karyawan': 'karyawan', 'web.absensi': 'absensi',
                         'web.tugas': 'tugas', 'web.kpi': 'kpi', 'web.penggajian': 'penggajian'} %}
-    <nav class="menu">
+    <nav class="menu" aria-label="Navigasi utama">
       <div class="menu-grup">Sumber daya manusia</div>
       {% for ep, label in menu[:3] %}
-        <a href="{{ url_for(ep) }}" class="{{ 'aktif' if request.endpoint == ep or (ep == 'web.karyawan' and request.endpoint == 'web.ubah_karyawan_form') }}">{{ ikon(ikon_menu[ep]) }}<span>{{ label }}</span></a>
+        <a href="{{ url_for(ep) }}" class="{{ 'aktif' if request.endpoint == ep or (ep == 'web.karyawan' and request.endpoint == 'web.ubah_karyawan_form') }}">{{ ikon(ikon_menu[ep], 16) }}<span>{{ label }}</span></a>
       {% endfor %}
       <div class="menu-grup">Operasional</div>
       {% for ep, label in menu[3:] %}
-        <a href="{{ url_for(ep) }}" class="{{ 'aktif' if request.endpoint == ep }}">{{ ikon(ikon_menu[ep]) }}<span>{{ label }}</span></a>
+        <a href="{{ url_for(ep) }}" class="{{ 'aktif' if request.endpoint == ep }}">{{ ikon(ikon_menu[ep], 16) }}<span>{{ label }}</span></a>
       {% endfor %}
     </nav>
 
@@ -41,7 +41,7 @@
       </div>
       <form method="post" action="{{ url_for('web.reset') }}"
             onsubmit="return confirm('Reset semua data transaksi HRM ke data awal?')">
-        <button class="tombol hantu-terang penuh">{{ ikon('reset', 16) }} Reset data demo</button>
+        <button class="tombol hantu-terang penuh kecil">{{ ikon('reset', 14) }} Reset data demo</button>
       </form>
       <div class="pengguna">
         <span class="avatar kecil w1">{{ (session.get('pengguna') or '?')[:2]|upper }}</span>
@@ -55,7 +55,7 @@
 
   <div class="utama">
     <header class="kepala">
-      <div>
+      <div class="kepala-judul">
         <h1>{{ self.judul() }}</h1>
         <p class="subjudul">{% block subjudul %}{% endblock %}</p>
       </div>
@@ -65,8 +65,8 @@
     <main class="isi">
       {% with daftar = get_flashed_messages(with_categories=true) %}
         {% for kategori, pesan in daftar %}
-          <div class="pesan {{ kategori }}">
-            {{ ikon('cek' if kategori == 'sukses' else 'peringatan') }}
+          <div class="pesan {{ kategori }}" role="status">
+            {{ ikon('cek' if kategori == 'sukses' else 'peringatan', 16) }}
             <span>{{ pesan }}</span>
             <button type="button" class="tutup" onclick="this.parentElement.remove()" aria-label="Tutup">×</button>
           </div>
@@ -76,9 +76,9 @@
 
       <details class="kartu log" open>
         <summary>
-          <span class="judul-kartu">{{ ikon('aktivitas') }} Log API</span>
-          <span class="redup">50 terakhir</span>
-          <span class="jumlah-log" id="log-jumlah">0</span>
+          <span class="judul-kartu">{{ ikon('aktivitas', 16) }} Log API</span>
+          <span class="redup kecil">50 terakhir</span>
+          <span class="jumlah-log kode" id="log-jumlah">0</span>
         </summary>
         <div class="gulir">
           <table class="tabel-log">
