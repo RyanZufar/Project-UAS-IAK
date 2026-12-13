@@ -43,7 +43,7 @@
 <div class="kartu">
   <div class="deret-tombol">
     <form class="sebaris" method="post" action="{{ url_for('web.hitung_gaji', periode=periode) }}">
-      <button {{ 'disabled' if st in ('terkirim', 'gagal') }}>{{ ikon('petir', 16) }} Hitung gaji</button>
+      <button {{ 'disabled' if st in ('terkirim', 'gagal') }}>Hitung gaji</button>
     </form>
     <form class="sebaris" method="post" action="{{ url_for('web.kirim_gaji', periode=periode) }}">
       <button {{ 'disabled' if st != 'belum_dikirim' }}>{{ ikon('kirim', 16) }} Kirim ke Keuangan</button>

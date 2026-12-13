@@ -10,38 +10,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body class="halaman-login">
-  <div class="login-panel">
-    <section class="login-sambutan">
-      <div class="merek">
-        <span class="merek-logo">{{ ikon('musik', 20) }}</span>
-        <span><b>HRM</b><small>Platform Streaming Musik</small></span>
-      </div>
-      <div>
-        <h1>Kelola karyawan, tugas, kinerja, dan penggajian di satu tempat.</h1>
-        <ul class="login-fitur">
-          <li>{{ ikon('tugas') }} Tugas dari CRM dan SCM dibagikan otomatis</li>
-          <li>{{ ikon('kpi') }} KPI menentukan bonus gaji</li>
-          <li>{{ ikon('penggajian') }} Penggajian terkirim ke Keuangan lewat API</li>
-        </ul>
-      </div>
-      <p class="login-catatan">Simulasi Kelompok 10 · FP UAS IAK 2026</p>
-    </section>
-
-    <section class="login-form">
-      <h2>Masuk</h2>
-      {% with daftar = get_flashed_messages(with_categories=true) %}
-        {% for kategori, pesan in daftar %}
-          <div class="pesan {{ kategori }}">{{ ikon('cek' if kategori == 'sukses' else 'peringatan') }}<span>{{ pesan }}</span></div>
-        {% endfor %}
-      {% endwith %}
-      <form method="post" action="{{ url_for('web.login') }}">
-        <input type="hidden" name="next" value="{{ tujuan }}">
-        <label>Username <input name="username" value="{{ username }}" autocomplete="username" required autofocus></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="penuh">{{ ikon('panah', 16) }} Masuk</button>
-      </form>
-    </section>
-  </div>
+<body class="absen">
+  <main class="absen-kartu kartu">
+    <div class="absen-merek"><span class="merek-logo">{{ ikon('musik', 18) }}</span><b>HRM</b></div>
+    <h1>Masuk</h1>
+    {% with daftar = get_flashed_messages(with_categories=true) %}
+      {% for kategori, pesan in daftar %}
+        <div class="pesan {{ kategori }}">{{ ikon('cek' if kategori == 'sukses' else 'peringatan', 16) }}<span>{{ pesan }}</span></div>
+      {% endfor %}
+    {% endwith %}
+    <form method="post" action="{{ url_for('web.login') }}" class="tumpuk">
+      <input type="hidden" name="next" value="{{ tujuan }}">
+      <label>Username <input name="username" value="{{ username }}" autocomplete="username" required autofocus></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="penuh">Masuk</button>
+    </form>
+  </main>
 </body>
 </html>
