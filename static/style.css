@@ -65,7 +65,7 @@ a:hover { text-decoration: underline; }
   color: var(--sisi-teks); font-weight: 500; text-decoration: none; transition: background .15s, color .15s;
 }
 .menu a:hover { background: var(--sisi-2); color: #fff; }
-.menu a.aktif { background: rgba(20, 184, 166, .16); color: #fff; box-shadow: inset 3px 0 0 #2dd4bf; }
+.menu a.aktif { background: rgba(20, 184, 166, .22); color: #fff; }
 .menu a.aktif .ikon { color: #5eead4; }
 
 .sisi-bawah { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
@@ -118,10 +118,7 @@ a:hover { text-decoration: underline; }
 .stat-nilai { font-size: clamp(19px, 1.5vw, 24px); font-weight: 800; letter-spacing: -.4px; line-height: 1.2; margin-top: 2px; white-space: nowrap; }
 .stat-nilai.teks { font-size: 18px; text-transform: capitalize; padding: 3px 0; }
 .stat-catatan { color: var(--redup); font-size: 12.5px; margin-top: 2px; }
-.stat.hijau .stat-ikon { background: var(--utama-muda); color: var(--utama); }
-.stat.ungu .stat-ikon { background: var(--aksen-muda); color: var(--aksen); }
-.stat.biru .stat-ikon { background: var(--biru-muda); color: var(--biru); }
-.stat.kuning .stat-ikon { background: var(--kuning-muda); color: var(--kuning); }
+.stat .stat-ikon { background: #f1f3f7; color: var(--teks-2); }
 .stat.merah .stat-ikon { background: var(--merah-muda); color: var(--merah); }
 
 /* ===== Notifikasi ===== */
@@ -152,12 +149,7 @@ td.angka, th.angka { text-align: right; font-variant-numeric: tabular-nums; whit
 /* ===== Avatar ===== */
 .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12.5px; flex: none; color: #fff; }
 .avatar.kecil { width: 28px; height: 28px; font-size: 11px; }
-.avatar.w0 { background: linear-gradient(135deg, #14b8a6, #0e7c6b); }
-.avatar.w1 { background: linear-gradient(135deg, #8b5cf6, #6d4ae0); }
-.avatar.w2 { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
-.avatar.w3 { background: linear-gradient(135deg, #f59e0b, #d97706); }
-.avatar.w4 { background: linear-gradient(135deg, #ec4899, #be185d); }
-.avatar.w5 { background: linear-gradient(135deg, #10b981, #047857); }
+.avatar { background: var(--utama-muda); color: var(--utama); }
 
 /* ===== Lencana status ===== */
 .lencana {
@@ -203,13 +195,11 @@ select.kecil { padding: 5px 8px; font-size: 13px; border-radius: 8px; }
 .tombol.kedua:hover, button.kedua:hover { background: var(--utama-muda); box-shadow: none; }
 .tombol.bahaya, button.bahaya { background: #fff; color: var(--merah); border-color: #f0b9b3; }
 .tombol.bahaya:hover, button.bahaya:hover { background: var(--merah-muda); box-shadow: none; }
-.tombol.ungu, button.ungu { background: var(--aksen); border-color: var(--aksen); }
-.tombol.ungu:hover, button.ungu:hover { background: #5935cf; box-shadow: 0 4px 12px rgba(109, 74, 224, .3); }
 .tombol.kecil, button.kecil { padding: 6px 11px; font-size: 13px; border-radius: 8px; gap: 6px; }
 .tombol.penuh, button.penuh { width: 100%; }
 .tombol.hantu-terang, button.hantu-terang { background: transparent; border-color: #2c3d57; color: var(--sisi-teks); }
 .tombol.hantu-terang:hover, button.hantu-terang:hover { background: var(--sisi-2); color: #fff; box-shadow: none; }
-button:disabled, button:disabled:hover { opacity: .4; cursor: not-allowed; box-shadow: none; transform: none; }
+button:disabled, button:disabled:hover { background: #f1f3f7; border-color: var(--garis); color: #a3abba; cursor: not-allowed; box-shadow: none; transform: none; }
 .deret-tombol { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
 /* ===== Tab filter ===== */

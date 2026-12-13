@@ -46,7 +46,7 @@
       <button {{ 'disabled' if st in ('terkirim', 'gagal') }}>{{ ikon('petir', 16) }} Hitung gaji</button>
     </form>
     <form class="sebaris" method="post" action="{{ url_for('web.kirim_gaji', periode=periode) }}">
-      <button class="ungu" {{ 'disabled' if st != 'belum_dikirim' }}>{{ ikon('kirim', 16) }} Kirim ke Keuangan</button>
+      <button {{ 'disabled' if st != 'belum_dikirim' }}>{{ ikon('kirim', 16) }} Kirim ke Keuangan</button>
     </form>
     <form class="sebaris" method="post" action="{{ url_for('web.kirim_ulang_gaji', periode=periode) }}">
       <button class="bahaya" {{ 'disabled' if st != 'gagal' }}>{{ ikon('reset', 16) }} Kirim ulang</button>
@@ -70,7 +70,7 @@
     {% for r in data.isi.rincian_divisi %}
       <div class="divisi-baris">
         <span class="chip divisi">{{ r.divisi }}</span>
-        <div class="batang {{ loop.cycle('', 'ungu') }}"><span style="width: {{ (r.jumlah / maks * 100)|round(1) }}%"></span></div>
+        <div class="batang"><span style="width: {{ (r.jumlah / maks * 100)|round(1) }}%"></span></div>
         <b class="angka">{{ r.jumlah|rupiah }}</b>
       </div>
     {% endfor %}
