@@ -14,6 +14,7 @@ from layanan import karyawan as svc_karyawan
 from layanan import kpi as svc_kpi
 from layanan import pengajuan_cuti as svc_pengajuan
 from layanan import penggajian as svc_gaji
+from layanan import presensi as svc_presensi
 from layanan import rekrutmen as svc_rekrutmen
 from layanan import tugas as svc_tugas
 from waktu import hari_ini, periode_valid
@@ -93,7 +94,10 @@ def login():
         if sisa:
             flash(f"Terlalu banyak percobaan gagal. Coba lagi dalam {sisa} detik.", "gagal")
         elif auth_web.cocok(alamat, username, request.form.get("password") or ""):
-            session.clear()
+            karyawan = session.get("karyawan_id")
+            session.clear()  # sesi baru setiap login; sesi Portal Absen di browser yang sama tetap dipertahankan
+            if karyawan:
+                session["karyawan_id"] = karyawan
             session.permanent = True
             session["pengguna"] = username
             return redirect(_tujuan_aman(tujuan))
@@ -105,7 +109,7 @@ def login():
 
 @bp.post("/logout")
 def logout():
-    session.clear()
+    session.pop("pengguna", None)
     flash("Kamu sudah keluar.", "sukses")
     return redirect(url_for("web.login"))
 
@@ -199,17 +203,32 @@ def absensi():
     if not _periode_ok(periode):
         return redirect(url_for("web.absensi"))
     return render_template("absensi.html", periode=periode, karyawan=svc_karyawan.daftar_karyawan(),
-                           absensi=svc_karyawan.daftar_absensi(periode), cuti=svc_karyawan.daftar_cuti(periode),
+                           izin_sakit=svc_presensi.daftar_izin_sakit(periode), cuti=svc_karyawan.daftar_cuti(periode),
+                           rekap=svc_presensi.rekap(periode), hadir_hari_ini=svc_presensi.kehadiran_hari_ini(),
+                           atur=svc_presensi.pengaturan(), presensi_mulai=svc_presensi.presensi_mulai().isoformat(),
                            cuti_hari_ini=svc_karyawan.cuti_hari_ini(), hari_ini=hari_ini().isoformat(),
                            pengajuan=svc_pengajuan.daftar_pengajuan(), jenis_cuti=svc_pengajuan.JENIS_CUTI)
 
 
 @bp.post("/absensi")
-def catat_absensi():
-    _jalankan(lambda: svc_karyawan.catat_absensi(request.form),
-              lambda nama: f"Absensi {nama} tanggal {request.form.get('tanggal')} dicatat")
-    periode = (request.form.get("tanggal") or "")[:7]
+def catat_izin_sakit():
+    _jalankan(lambda: svc_presensi.catat_izin_sakit(request.form),
+              lambda h: f"{h[1].capitalize()} {h[0]} dicatat untuk {h[2]} hari kerja")
+    periode = (request.form.get("tanggal_mulai") or "")[:7]
     return redirect(url_for("web.absensi", periode=periode if periode_valid(periode) else None))
+
+
+@bp.post("/absensi/<int:absensi_id>/hapus")
+def hapus_izin_sakit(absensi_id):
+    _jalankan(lambda: svc_presensi.hapus_izin_sakit(absensi_id), lambda h: f"Catatan {h[1]} {h[0]} tanggal {h[2]} dihapus")
+    return redirect(url_for("web.absensi", periode=request.form.get("periode") or None))
+
+
+@bp.post("/absensi/isi-contoh")
+def isi_contoh_presensi():
+    _jalankan(svc_presensi.isi_contoh, lambda j: f"Contoh presensi diisi: {j['hadir']} hadir, {j['terlambat']} terlambat, "
+                                                f"{j['alpa']} tanpa check-in (alpa), bulan berjalan sampai kemarin")
+    return redirect(url_for("web.absensi"))
 
 
 @bp.post("/cuti")

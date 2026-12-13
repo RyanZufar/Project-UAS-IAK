@@ -9,8 +9,9 @@ from flask import Flask, jsonify, request
 import db
 import konfigurasi
 from api import bp as api_bp
+from portal_absen import bp as absen_bp
 from karir import bp as karir_bp
-from layanan.karyawan import mulai_cuti_terjadwal
+from layanan.karyawan import akhiri_cuti_otomatis, mulai_cuti_terjadwal
 from web import bp as web_bp
 
 
@@ -28,11 +29,13 @@ def create_app(cfg=None):
     db.init_app(app)
     app.register_blueprint(api_bp)
     app.register_blueprint(web_bp)
+    app.register_blueprint(absen_bp)
     app.register_blueprint(karir_bp)
 
     @app.before_request
     def _cuti_terjadwal():
         if request.endpoint != "static":
+            akhiri_cuti_otomatis()
             mulai_cuti_terjadwal()
 
     def _api():

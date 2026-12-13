@@ -3,6 +3,7 @@
 Komponen (skala 0-100):
   T = tugas selesai tepat tenggat / tugas yang bisa dinilai x 100 (tugas dengan hasil dibatalkan tidak dihitung)
   K = (hari kerja efektif - alpa) / hari kerja efektif x 100
+      (status harian dari Portal Absen: tanpa check-in = alpa; cuti, izin, sakit tidak dihitung; terlambat tidak mengurangi)
   A = skor atasan 1-5 x 20
 Nilai akhir: 40% T + 30% K + 30% A bila punya tugas, selain itu 50% K + 50% A.
 Bonus: >= 90 -> 10% gaji pokok, 75-89 -> 5%, di bawahnya 0, tanpa potongan.
@@ -11,7 +12,7 @@ from datetime import date
 
 import waktu
 from db import get_db, transaksi
-from layanan import GagalLayanan
+from layanan import GagalLayanan, presensi
 
 LABEL_KATEGORI = {"sangat_baik": "Sangat baik", "baik": "Baik", "cukup": "Cukup",
                   "kurang": "Kurang", "tidak_dinilai": "Tidak dinilai"}
@@ -129,22 +130,13 @@ def _nilai_dasar(conn, k, periode, hari_ini):
     if not hari:
         return _tidak_dinilai("Belum ada hari kerja yang berlalu di periode ini")
 
-    rentang_cuti = [(date.fromisoformat(r["tanggal_mulai"]), date.fromisoformat(r["tanggal_selesai"]))
-                    for r in conn.execute(
-                        """SELECT tanggal_mulai, tanggal_selesai FROM cuti
-                            WHERE karyawan_id = ? AND tanggal_selesai >= ? AND tanggal_mulai <= ?""",
-                        (k["karyawan_id"], awal.isoformat(), batas.isoformat()))]
-    hari_cuti = {h for h in hari if any(m <= h <= s for m, s in rentang_cuti)}
-    absen = {date.fromisoformat(r["tanggal"]): r["keterangan"] for r in conn.execute(
-        "SELECT tanggal, keterangan FROM absensi WHERE karyawan_id = ? AND tanggal BETWEEN ? AND ?",
-        (k["karyawan_id"], awal.isoformat(), batas.isoformat()))}
-    sisa = hari - hari_cuti  # cuti didahulukan bila bertabrakan dengan catatan absensi
-    izin_sakit = sum(1 for h in sisa if absen.get(h) in ("izin", "sakit"))
-    efektif = len(sisa) - izin_sakit
+    # Status harian dari Portal Absen, izin/sakit HR, dan cuti (layanan/presensi.py).
+    jumlah = presensi.hitung(presensi.status_harian(conn, k, awal, batas))
+    alpa, terlambat = jumlah["alpa"], jumlah["terlambat"]
+    efektif = jumlah["hadir"] + terlambat + alpa  # cuti, izin, sakit, dan hari ini yang belum absen tidak dihitung
     if efektif <= 0:
         return _tidak_dinilai("Cuti, izin, atau sakit sepanjang hari kerja periode ini")
-    alpa = sum(1 for h in sisa if absen.get(h) == "alpa")
-    nilai_k = (efektif - alpa) / efektif * 100
+    nilai_k = (efektif - alpa) / efektif * 100  # terlambat tidak mengurangi nilai
 
     dinilai_t = tepat = 0
     for t in conn.execute("""SELECT status, tenggat, waktu_selesai FROM tugas
@@ -154,7 +146,7 @@ def _nilai_dasar(conn, k, periode, hari_ini):
             dinilai_t += 1
             if t["status"] == "selesai" and t["waktu_selesai"][:10] <= t["tenggat"]:
                 tepat += 1
-    catatan = f"{efektif} hari kerja efektif, {alpa} alpa"
+    catatan = f"{efektif} hari kerja efektif, {alpa} alpa" + (f", {terlambat} terlambat" if terlambat else "")
     return {"dinilai": True, "tugas_dinilai": dinilai_t, "nilai_k": nilai_k,
             "nilai_t": (tepat / dinilai_t * 100) if dinilai_t else None,
             "catatan": catatan + (f"; {tepat} dari {dinilai_t} tugas tepat waktu" if dinilai_t else "; tanpa tugas yang dinilai")}

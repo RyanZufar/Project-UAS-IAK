@@ -31,6 +31,11 @@ def cocok(alamat, username, password):
     benar = (bool(akun.get("password_hash"))
              and hmac.compare_digest(str(akun.get("username", "")), str(username or ""))
              and check_password_hash(akun["password_hash"], password or ""))
+    return catat_percobaan(alamat, benar)
+
+
+def catat_percobaan(alamat, benar):
+    """Mencatat hasil percobaan login (HR maupun Portal Absen) untuk aturan kunci 5x gagal."""
     with _kunci:
         if benar:
             _gagal.pop(alamat, None)

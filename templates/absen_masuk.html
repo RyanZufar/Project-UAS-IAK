@@ -1,0 +1,29 @@
+{% from "_ui.html" import ikon %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · Portal Absen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="absen">
+  <main class="absen-kartu kartu">
+    <div class="absen-merek"><span class="merek-logo">{{ ikon('jam', 18) }}</span><b>Portal Absen</b></div>
+    <h1>Masuk karyawan</h1>
+    {% with daftar = get_flashed_messages(with_categories=true) %}
+      {% for kategori, pesan in daftar %}
+        <div class="pesan {{ kategori }}">{{ ikon('cek' if kategori == 'sukses' else 'peringatan', 16) }}<span>{{ pesan }}</span></div>
+      {% endfor %}
+    {% endwith %}
+    <form method="post" action="{{ url_for('absen.masuk') }}" class="tumpuk">
+      <label>ID karyawan <input name="username" value="{{ username }}" placeholder="EMP-001" autocomplete="username" required autofocus></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="penuh">Masuk</button>
+    </form>
+  </main>
+</body>
+</html>

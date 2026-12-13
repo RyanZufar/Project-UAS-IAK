@@ -8,7 +8,6 @@ from db import get_db, id_berikutnya, transaksi
 from layanan import GagalLayanan
 
 STATUS_KARYAWAN = ("aktif", "cuti", "keluar")
-KETERANGAN_ABSENSI = ("hadir", "izin", "sakit", "alpa")
 KOLOM_PUBLIK = "k.karyawan_id, k.nama, k.divisi_id AS divisi, k.jabatan, k.status, k.email"
 
 
@@ -173,10 +172,29 @@ def _ganti_status(conn, lama, baru):
                         AND tanggal_selesai >= ?""", (kemarin, lama["karyawan_id"], hari, hari))
 
 
+def akhiri_cuti_otomatis(conn=None):
+    """Karyawan berstatus cuti yang cutinya sudah lewat tanggal selesai otomatis kembali aktif.
+    Pengecualian: cuti dari data awal (sumber 'seed'), yang hanya tercatat sampai akhir periode demo;
+    karyawan itu tetap cuti sampai HR menekan Akhiri cuti."""
+    conn = conn or get_db()
+    hari = waktu.hari_ini().isoformat()
+    syarat = """status = 'cuti'
+        AND NOT EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id
+                            AND c.tanggal_mulai <= ? AND c.tanggal_selesai >= ?)
+        AND EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id AND c.tanggal_selesai < ?)
+        AND NOT EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id AND c.sumber = 'seed'
+                            AND c.tanggal_selesai = (SELECT MAX(c2.tanggal_selesai) FROM cuti c2
+                                                      WHERE c2.karyawan_id = karyawan.karyawan_id))"""
+    args = (hari, hari, hari)
+    if not conn.execute(f"SELECT 1 FROM karyawan WHERE {syarat} LIMIT 1", args).fetchone():
+        return 0
+    with transaksi(conn):
+        return conn.execute(f"UPDATE karyawan SET status = 'aktif' WHERE {syarat}", args).rowcount
+
+
 def mulai_cuti_terjadwal(conn=None):
     """Karyawan aktif yang catatan cutinya sudah mulai (hari ini masuk rentang cuti) otomatis berstatus cuti.
-    Mengakhiri cuti tetap lewat tombol Akhiri cuti, karena cuti dari data awal hanya tercatat sampai akhir
-    periode demo."""
+    Berakhirnya diurus akhiri_cuti_otomatis (kecuali cuti dari data awal)."""
     conn = conn or get_db()
     hari = waktu.hari_ini().isoformat()
     syarat = """status = 'aktif' AND EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id
@@ -229,23 +247,6 @@ def cuti_hari_ini():
     return {r["karyawan_id"]: r["selesai"] for r in rows}
 
 
-def catat_absensi(form):
-    conn = get_db()
-    kid = (form.get("karyawan_id") or "").strip()
-    tanggal = (form.get("tanggal") or "").strip()
-    ket = (form.get("keterangan") or "").strip()
-    k = ambil_karyawan(conn, kid)
-    if not waktu.tanggal_valid(tanggal):
-        raise GagalLayanan("Tanggal absensi harus berformat YYYY-MM-DD")
-    if ket not in KETERANGAN_ABSENSI:
-        raise GagalLayanan("Keterangan harus hadir, izin, sakit, atau alpa")
-    with transaksi(conn):
-        conn.execute("""INSERT INTO absensi (karyawan_id, tanggal, keterangan) VALUES (?, ?, ?)
-                        ON CONFLICT (karyawan_id, tanggal) DO UPDATE SET keterangan = excluded.keterangan""",
-                     (kid, tanggal, ket))
-    return k["nama"]
-
-
 def catat_cuti(form):
     conn = get_db()
     kid = (form.get("karyawan_id") or "").strip()
@@ -262,14 +263,6 @@ def catat_cuti(form):
         conn.execute("INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan) VALUES (?, ?, ?, ?)",
                      (kid, mulai.isoformat(), selesai.isoformat(), (form.get("keterangan") or "").strip() or None))
     return k["nama"]
-
-
-def daftar_absensi(periode):
-    awal, akhir = waktu.batas_periode(periode)
-    return get_db().execute(
-        """SELECT a.*, k.nama FROM absensi a JOIN karyawan k USING (karyawan_id)
-           WHERE a.tanggal BETWEEN ? AND ? ORDER BY a.tanggal DESC, a.karyawan_id""",
-        (awal.isoformat(), akhir.isoformat())).fetchall()
 
 
 def daftar_cuti(periode):

@@ -50,7 +50,7 @@ class UjiHRM(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         cfg = json.loads((FOLDER / "config.contoh.json").read_text(encoding="utf-8"))
-        cfg.update(database=str(Path(self.tmp) / "hrm.db"), seed=str(SEED), tanggal_hari_ini="2026-12-31",
+        cfg.update(database=str(Path(self.tmp) / "hrm.db"), seed=str(SEED), tanggal_hari_ini="2026-12-31", jam_sekarang="08:00",
                    client_secrets=SECRET, secret_key_flask="uji",
                    akun_web={"username": "admin", "password_hash": generate_password_hash("sandi-uji-123")})
         cfg["sistem_lain"]["keuangan"].update(base_url=BASE_KEUANGAN, client_secret="s-hrm-di-keuangan")
@@ -235,21 +235,192 @@ class UjiHRM(unittest.TestCase):
         self.tugas("crm", "SUP", "T1", tenggat="2026-12-20")          # Lukman, terbuka & lewat tenggat
         self.ubah_status("TSK-0001", status="selesai", hasil="berhasil")
         self.ubah_status("TSK-0002", status="selesai", hasil="dibatalkan")
-        self.form("/absensi", karyawan_id="EMP-011", tanggal="2026-12-02", keterangan="alpa")
-        self.form("/absensi", karyawan_id="EMP-011", tanggal="2026-12-03", keterangan="sakit")
+        # Aturan "tanpa check-in = alpa" berlaku mulai 28 Des; semua check-in 28-30 Des,
+        # kecuali Dimas: 29 tidak check-in (alpa), 30 sakit (dicatat HR)
+        self.app.config["HRM"]["absensi"]["presensi_mulai"] = "2026-12-28"
+        self.presensi_semua(["2026-12-28", "2026-12-29", "2026-12-30"], kecuali={("EMP-011", "2026-12-29"), ("EMP-011", "2026-12-30")})
+        self.form("/absensi", karyawan_id="EMP-011", jenis="sakit", tanggal_mulai="2026-12-30", alasan="Demam")
         self.semua_skor(4)
         self.form("/kpi/2026-12/hitung")
         d = self.query("SELECT * FROM penilaian_kinerja WHERE karyawan_id = 'EMP-011'")[0]
-        # 23 hari kerja, 1 sakit -> efektif 22, 1 alpa -> K = 21/22*100 = 95,45; T = 100; A = 80
-        self.assertAlmostEqual(d["nilai_k"], 95.45, places=2)
+        # 22 hari kerja sampai 30 Des (31 Des belum check-in, belum dihitung), 1 sakit -> efektif 21,
+        # 1 alpa -> K = 20/21*100 = 95,24; T = 100; A = 80
+        self.assertAlmostEqual(d["nilai_k"], 95.24, places=2)
         self.assertEqual((d["tugas_dinilai"], d["nilai_t"], d["nilai_a"]), (1, 100, 80))
-        self.assertAlmostEqual(d["nilai_akhir"], 92.64, places=2)
+        self.assertAlmostEqual(d["nilai_akhir"], 92.57, places=2)
         self.assertEqual((d["kategori"], d["bonus"]), ("sangat_baik", 1150000))
         j = self.query("SELECT * FROM penilaian_kinerja WHERE karyawan_id = 'EMP-013'")[0]
         self.assertEqual(j["nilai_t"], 0)        # 0.4*0 + 0.3*100 + 0.3*80 = 54 -> kurang
         self.assertEqual((j["kategori"], j["bonus"]), ("kurang", 0))
         b = self.query("SELECT * FROM penilaian_kinerja WHERE karyawan_id = 'EMP-002'")[0]
         self.assertEqual((b["nilai_akhir"], b["kategori"], b["bonus"]), (90, "sangat_baik", 1600000))
+
+    def presensi_semua(self, tanggal, kecuali=(), jam="08:30"):
+        with self.app.app_context():
+            from db import get_db
+            for (kid,) in get_db().execute("SELECT karyawan_id FROM karyawan"):
+                for t in tanggal:
+                    if (kid, t) not in kecuali:
+                        get_db().execute("INSERT INTO presensi VALUES (?, ?, ?, '17:00', 'portal')", (kid, t, jam))
+
+    # ----- Portal Absen -----
+
+    def karyawan(self, kid="EMP-001", password=None):
+        c = self.app.test_client()
+        c.post("/absen/masuk", data={"username": kid, "password": password or kid.lower().replace("-", "")})
+        return c
+
+    def atur(self, **nilai):
+        self.app.config["HRM"].update(nilai)
+
+    def status_hari(self, kid, tanggal):
+        with self.app.app_context():
+            from datetime import date
+            from db import get_db
+            from layanan import presensi
+            k = get_db().execute("SELECT * FROM karyawan WHERE karyawan_id = ?", (kid,)).fetchone()
+            d = date.fromisoformat(tanggal)
+            return presensi.status_harian(get_db(), k, d, d)[0]
+
+    def test_login_portal_absen(self):
+        tamu = self.app.test_client()
+        self.assertIn("/absen/masuk", tamu.get("/absen").headers["Location"])
+        self.assertIn("salah", tamu.post("/absen/masuk", data={"username": "EMP-001", "password": "emp002"},
+                                         follow_redirects=True).get_data(as_text=True))
+        arif = self.karyawan("emp-001")  # huruf kecil tetap diterima
+        self.assertIn("Check-in", arif.get("/absen").get_data(as_text=True))
+        self.assertIn("/login", arif.get("/tugas").headers["Location"])  # bukan halaman HR
+        # Kartika sedang cuti: ditolak
+        self.assertIn("sedang cuti", self.app.test_client().post("/absen/masuk", data={"username": "EMP-010", "password": "emp010"},
+                                                                   follow_redirects=True).get_data(as_text=True))
+        # HR dan karyawan bisa login bersamaan; keluar dari salah satu tidak mengeluarkan yang lain
+        arif.post("/login", data={"username": "admin", "password": "sandi-uji-123"})
+        self.assertEqual((arif.get("/tugas").status_code, arif.get("/absen").status_code), (200, 200))
+        arif.post("/logout")
+        self.assertEqual((arif.get("/tugas").status_code, arif.get("/absen").status_code), (302, 200))
+
+    def test_check_in_check_out(self):
+        arif = self.karyawan("EMP-001")
+        self.atur(jam_sekarang="05:59")
+        arif.post("/absen/check-in")
+        self.atur(jam_sekarang="08:47")
+        arif.post("/absen/check-out")  # belum check-in
+        self.assertEqual(self.query("SELECT COUNT(*) FROM presensi")[0][0], 0)
+        arif.post("/absen/check-in")
+        self.atur(jam_sekarang="09:30")
+        arif.post("/absen/check-in")  # kedua kali ditolak
+        self.assertEqual(self.status_hari("EMP-001", "2026-12-31")["status"], "hadir")
+        self.karyawan("EMP-002").post("/absen/check-in")
+        self.assertEqual(self.status_hari("EMP-002", "2026-12-31")["status"], "terlambat")
+        self.atur(jam_sekarang="17:05")
+        arif.post("/absen/check-out")
+        arif.post("/absen/check-out")
+        self.assertEqual(tuple(self.query("SELECT jam_masuk, jam_pulang FROM presensi WHERE karyawan_id = 'EMP-001'")[0]),
+                         ("08:47", "17:05"))
+        # Lewat 12:00: check-in ditutup dan yang belum check-in langsung alpa
+        self.assertEqual(self.status_hari("EMP-003", "2026-12-31")["status"], "alpa")
+        self.karyawan("EMP-003").post("/absen/check-in")
+        self.assertEqual(self.query("SELECT COUNT(*) FROM presensi WHERE karyawan_id = 'EMP-003'")[0][0], 0)
+        self.atur(jam_sekarang="11:00")
+        self.assertEqual(self.status_hari("EMP-003", "2026-12-31")["status"], "belum_absen")
+        halaman = self.c.get("/absensi").get_data(as_text=True)
+        self.assertIn("Kehadiran hari ini", halaman)
+        self.assertIn("08:47", halaman)
+        # Sabtu: hari libur
+        self.atur(tanggal_hari_ini="2027-01-02")
+        self.karyawan("EMP-004").post("/absen/check-in")
+        self.assertEqual(self.query("SELECT COUNT(*) FROM presensi WHERE karyawan_id = 'EMP-004'")[0][0], 0)
+
+    def test_tidak_check_out_dan_alpa_hari_lalu(self):
+        self.app.config["HRM"]["absensi"]["presensi_mulai"] = "2026-12-29"
+        with self.app.app_context():
+            from db import get_db
+            get_db().execute("INSERT INTO presensi VALUES ('EMP-001', '2026-12-29', '08:10', NULL, 'portal')")
+        self.assertEqual(self.status_hari("EMP-001", "2026-12-29")["status"], "hadir")
+        self.assertEqual(self.status_hari("EMP-001", "2026-12-30")["status"], "alpa")
+        self.assertEqual(self.status_hari("EMP-001", "2026-12-28")["status"], "hadir")  # sebelum presensi_mulai
+        with self.app.app_context():
+            from layanan import presensi
+            arif = [r for r in presensi.rekap("2026-12") if r["k"]["karyawan_id"] == "EMP-001"][0]
+        self.assertEqual((arif["alpa"], arif["tidak_checkout"]), (1, 1))
+
+    def test_izin_sakit_oleh_hr(self):
+        self.app.config["HRM"]["absensi"]["presensi_mulai"] = "2026-12-21"
+        self.assertEqual(self.status_hari("EMP-003", "2026-12-24")["status"], "alpa")
+        for salah in ({"jenis": "alpa"}, {"jenis": "hadir"}, {"alasan": ""}, {"tanggal_selesai": "2026-12-20"}):
+            self.form("/absensi", **{"karyawan_id": "EMP-003", "jenis": "sakit", "tanggal_mulai": "2026-12-24",
+                                     "alasan": "Demam", **salah})
+        self.assertEqual(self.query("SELECT COUNT(*) FROM absensi")[0][0], 0)
+        # Rentang Kamis 24 - Senin 28: Sabtu/Minggu dilewati; surat dokter menyusul untuk tanggal lalu
+        self.form("/absensi", karyawan_id="EMP-003", jenis="sakit", tanggal_mulai="2026-12-24",
+                  tanggal_selesai="2026-12-28", alasan="Demam, surat dokter")
+        self.assertIn("3 hari kerja", self._flash())
+        self.assertEqual([r[0] for r in self.query("SELECT tanggal FROM absensi ORDER BY tanggal")],
+                         ["2026-12-24", "2026-12-25", "2026-12-28"])
+        self.assertEqual(self.status_hari("EMP-003", "2026-12-24")["status"], "sakit")
+        # Sakit hari ini: tidak bisa check-in dan tidak diberi tugas
+        self.form("/absensi", karyawan_id="EMP-011", jenis="izin", tanggal_mulai="2026-12-31", alasan="Urusan keluarga")
+        self.karyawan("EMP-011").post("/absen/check-in")
+        self.assertEqual(self.query("SELECT COUNT(*) FROM presensi")[0][0], 0)
+        self.assertEqual(self.tugas("scm", "LIS", "R1").status_code, 400)  # Kartika cuti, Dimas izin, Jihan manager
+        # Salah input bisa dihapus
+        aid = self.query("SELECT absensi_id FROM absensi WHERE tanggal = '2026-12-24'")[0][0]
+        self.form(f"/absensi/{aid}/hapus")
+        self.assertEqual(self.status_hari("EMP-003", "2026-12-24")["status"], "alpa")
+
+    def test_cuti_berakhir_otomatis(self):
+        # Cuti dari pengajuan SCM (sakit) dan cuti catatan HR: berakhir otomatis setelah tanggal selesai
+        self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-011", jenis_cuti="sakit", tanggal_mulai="2026-12-31",
+                                          tanggal_selesai="2027-01-01").status_code, 201)
+        self.form("/pengajuan-cuti/CUT-0001/setujui")
+        self.form("/cuti", karyawan_id="EMP-014", tanggal_mulai="2026-12-31", tanggal_selesai="2026-12-31")
+        self.c.get("/karyawan")
+        status = lambda kid: self.query("SELECT status FROM karyawan WHERE karyawan_id = ?", kid)[0][0]
+        self.assertEqual((status("EMP-011"), status("EMP-014"), status("EMP-010")), ("cuti", "cuti", "cuti"))
+        self.assertEqual(self.status_hari("EMP-011", "2026-12-31")["status"], "sakit")  # di rekap tercatat sakit
+        self.atur(tanggal_hari_ini="2027-01-04")
+        self.c.get("/karyawan")
+        # Kartika (cuti dari data awal) tetap cuti sampai HR menekan Akhiri cuti
+        self.assertEqual((status("EMP-011"), status("EMP-014"), status("EMP-010")), ("aktif", "aktif", "cuti"))
+        self.karyawan("EMP-011").post("/absen/check-in")
+        self.assertEqual(self.query("SELECT COUNT(*) FROM presensi WHERE karyawan_id = 'EMP-011'")[0][0], 1)
+
+    def test_isi_contoh_presensi(self):
+        with self.app.app_context():
+            from db import get_db
+            get_db().execute("INSERT INTO presensi VALUES ('EMP-001', '2026-12-01', '07:55', NULL, 'portal')")
+        self.form("/absensi/isi-contoh")
+        self.assertIn("Contoh presensi diisi", self._flash())
+        pertama = [tuple(r) for r in self.query("SELECT * FROM presensi ORDER BY karyawan_id, tanggal")]
+        self.form("/absensi/isi-contoh")
+        self.assertEqual([tuple(r) for r in self.query("SELECT * FROM presensi ORDER BY karyawan_id, tanggal")], pertama)
+        self.assertIn(("EMP-001", "2026-12-01", "07:55", None, "portal"), pertama)  # check-in asli tidak ditimpa
+        self.assertEqual(self.query("SELECT COUNT(*) FROM presensi WHERE karyawan_id = 'EMP-010'")[0][0], 0)  # cuti
+        self.assertGreater(self.query("SELECT COUNT(*) FROM presensi WHERE jam_masuk > '09:00'")[0][0], 0)
+        self.semua_skor(3)
+        self.form("/kpi/2026-12/hitung")
+        nilai_k = {r[0] for r in self.query("SELECT nilai_k FROM penilaian_kinerja WHERE dinilai = 1")}
+        self.assertGreater(len(nilai_k), 3)  # nilai kehadiran kini berbeda-beda
+        self.form("/reset")
+        self.assertEqual(self.query("SELECT COUNT(*) FROM presensi")[0][0], 0)
+
+    def test_database_lama_absensi_dan_cuti(self):
+        lama = Path(self.tmp) / "lama4.db"
+        shutil.copy(self.app.config["HRM"]["database"], lama)
+        conn = sqlite3.connect(lama)
+        conn.execute("DROP TABLE presensi")
+        conn.execute("UPDATE cuti SET sumber = NULL")
+        conn.commit()
+        conn.close()
+        app = create_app(dict(self.app.config["HRM"], database=str(lama)))
+        with app.app_context():
+            from db import get_db
+            self.assertEqual(get_db().execute("SELECT sumber FROM cuti WHERE karyawan_id = 'EMP-010'").fetchone()[0], "seed")
+            self.assertEqual(get_db().execute("SELECT COUNT(*) FROM presensi").fetchone()[0], 0)
+
+    def test_halaman_portal_tampil(self):
+        self.assertEqual(self.karyawan("EMP-001").get("/absen").status_code, 200)
+        self.assertEqual(self.app.test_client().get("/absen/masuk").status_code, 200)
 
     def test_hitung_kpi_ulang_membatalkan_gaji_belum_dikirim(self):
         self.semua_skor(1)

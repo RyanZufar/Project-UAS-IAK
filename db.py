@@ -35,6 +35,21 @@ CREATE TABLE IF NOT EXISTS absensi (
     UNIQUE (karyawan_id, tanggal)
 );
 
+-- Check-in / check-out dari Portal Absen (sumber 'portal') atau tombol Isi contoh presensi (sumber 'contoh').
+CREATE TABLE IF NOT EXISTS presensi (
+    karyawan_id TEXT NOT NULL REFERENCES karyawan(karyawan_id),
+    tanggal     TEXT NOT NULL,
+    jam_masuk   TEXT NOT NULL,
+    jam_pulang  TEXT,
+    sumber      TEXT NOT NULL DEFAULT 'portal',
+    PRIMARY KEY (karyawan_id, tanggal)
+);
+
+CREATE TABLE IF NOT EXISTS pengaturan (
+    kunci TEXT PRIMARY KEY,
+    nilai TEXT
+);
+
 CREATE TABLE IF NOT EXISTS cuti (
     cuti_id         INTEGER PRIMARY KEY AUTOINCREMENT,
     karyawan_id     TEXT NOT NULL REFERENCES karyawan(karyawan_id),
@@ -185,7 +200,7 @@ CREATE TABLE IF NOT EXISTS token (
 # Urutan hapus saat reset (anak dulu baru induk). Tabel token sengaja tidak dihapus.
 TABEL_TRANSAKSI = (
     "pelamar", "lowongan", "detail_penggajian", "antrean_kirim", "penggajian",
-    "penilaian_kinerja", "nilai_atasan", "kpi_periode", "tugas", "absensi", "pengajuan_cuti", "cuti", "log_api",
+    "penilaian_kinerja", "nilai_atasan", "kpi_periode", "tugas", "absensi", "presensi", "pengajuan_cuti", "cuti", "log_api",
     "karyawan", "divisi",
 )
 
@@ -237,6 +252,10 @@ def init_app(app):
         if conn.execute("SELECT COUNT(*) FROM karyawan").fetchone()[0] == 0:
             with transaksi(conn):
                 muat_seed(conn)
+        # Hari pertama aturan "tidak check-in = alpa" berlaku. Hari sebelumnya dianggap hadir,
+        # karena Portal Absen belum ada (pengaman supaya KPI tidak jatuh).
+        conn.execute("INSERT OR IGNORE INTO pengaturan (kunci, nilai) VALUES ('presensi_mulai', ?)",
+                     (waktu.hari_ini().isoformat(),))
 
 
 def _tambah_kolom_baru(conn):
@@ -247,11 +266,15 @@ def _tambah_kolom_baru(conn):
     if "catatan" not in ada:
         conn.execute("ALTER TABLE tugas ADD COLUMN catatan TEXT")
     for tabel, kolom in (("lowongan", ("gaji_pokok INTEGER", "deskripsi TEXT")),
-                         ("pelamar", ("link_cv TEXT", "sumber TEXT", "catatan TEXT"))):
+                         ("pelamar", ("link_cv TEXT", "sumber TEXT", "catatan TEXT")),
+                         ("absensi", ("alasan TEXT", "dicatat_pada TEXT")),
+                         ("cuti", ("sumber TEXT",))):
         ada = {r["name"] for r in conn.execute(f"PRAGMA table_info({tabel})")}
         for k in kolom:
             if k.split()[0] not in ada:
                 conn.execute(f"ALTER TABLE {tabel} ADD COLUMN {k}")
+    # Cuti dari data awal tidak berakhir otomatis (lihat akhiri_cuti_otomatis).
+    conn.execute("UPDATE cuti SET sumber = 'seed' WHERE sumber IS NULL AND keterangan = 'Cuti (dari data awal)'")
 
 
 def muat_seed(conn):
@@ -273,7 +296,7 @@ def muat_seed(conn):
     for k in seed["karyawan"]:
         if k["status"] == "cuti":
             conn.execute(
-                "INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan) VALUES (?, ?, ?, ?)",
+                "INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan, sumber) VALUES (?, ?, ?, ?, 'seed')",
                 (k["karyawan_id"], awal.isoformat(), akhir.isoformat(), "Cuti (dari data awal)"))
 
 

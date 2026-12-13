@@ -10,6 +10,12 @@
   "timeout_health_detik": 3,
   "secret_key_flask": "ganti-dengan-string-acak",
   "akun_web": { "username": "admin", "password_hash": null },
+  "absensi": {
+    "jam_buka_absen": "06:00",
+    "jam_batas_masuk": "09:00",
+    "jam_tutup_absen": "12:00",
+    "presensi_mulai": null
+  },
   "client_secrets": {
     "crm": "ganti-secret-untuk-crm",
     "scm": "ganti-secret-untuk-scm",

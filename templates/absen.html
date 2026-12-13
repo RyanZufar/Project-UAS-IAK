@@ -1,0 +1,60 @@
+{% from "_ui.html" import ikon, lencana %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portal Absen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="absen">
+  <main class="absen-kartu kartu">
+    <div class="absen-atas">
+      <div class="absen-merek"><span class="merek-logo">{{ ikon('jam', 18) }}</span><b>Portal Absen</b></div>
+      <form method="post" action="{{ url_for('absen.keluar') }}"><button class="kecil polos-abu">{{ saya.nama.split()[0] }} · Keluar</button></form>
+    </div>
+
+    {% with daftar = get_flashed_messages(with_categories=true) %}
+      {% for kategori, pesan in daftar %}
+        <div class="pesan {{ kategori }}">{{ ikon('cek' if kategori == 'sukses' else 'peringatan', 16) }}<span>{{ pesan }}</span></div>
+      {% endfor %}
+    {% endwith %}
+
+    <div class="absen-tanggal">{{ tanggal }}</div>
+    <div class="absen-jam" id="jam" data-jam="{{ jam }}">{{ jam }}</div>
+
+    <div class="absen-tombol">
+      <form method="post" action="{{ url_for('absen.check_in') }}">
+        <button class="besar" {{ 'disabled' if b.status != 'belum_absen' }}>Check-in</button>
+      </form>
+      <form method="post" action="{{ url_for('absen.check_out') }}">
+        <button class="besar kedua" {{ 'disabled' if not b.jam_masuk or b.jam_pulang }}>Check-out</button>
+      </form>
+    </div>
+
+    <div class="absen-status">
+      Hari ini:
+      {% if b.status == 'libur' %}hari libur
+      {% elif b.jam_masuk %}masuk {{ b.jam_masuk }}{% if b.jam_pulang %} · pulang {{ b.jam_pulang }}{% endif %} · {{ lencana(b.status) }}
+      {% elif b.status == 'belum_absen' %}belum check-in
+      {% elif b.status == 'alpa' %}{{ lencana('alpa') }} <span class="redup kecil">batas check-in {{ atur.jam_tutup_absen }} sudah lewat</span>
+      {% else %}{{ lencana(b.status) }}{% endif %}
+    </div>
+    <p class="redup kecil absen-aturan">Check-in {{ atur.jam_buka_absen }}–{{ atur.jam_tutup_absen }} · tepat waktu sampai {{ atur.jam_batas_masuk }}</p>
+  </main>
+  <script>
+    // Jam berjalan dimulai dari jam server, bukan jam perangkat.
+    (function () {
+      var el = document.getElementById("jam"), p = el.dataset.jam.split(":");
+      var mulai = Date.now(), menit0 = (+p[0]) * 60 + (+p[1]);
+      setInterval(function () {
+        var m = (menit0 + Math.floor((Date.now() - mulai) / 60000)) % 1440;
+        el.textContent = ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + m % 60).slice(-2);
+      }, 5000);
+    })();
+  </script>
+</body>
+</html>

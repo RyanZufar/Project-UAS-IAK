@@ -343,3 +343,23 @@ body.karir { background: var(--latar); }
 .karir-selesai h1 { margin: 10px 0 6px; font-size: 24px; }
 .karir-centang { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--utama-muda); color: var(--utama); }
 textarea { resize: vertical; font: inherit; }
+
+/* ===== Portal Absen ===== */
+form.tumpuk { display: flex; flex-direction: column; gap: 14px; }
+body.absen { background: var(--latar); min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.absen-kartu { width: 100%; max-width: 440px; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+.absen-kartu h1 { margin: 0; font-size: 22px; }
+.absen-atas { display: flex; justify-content: space-between; align-items: center; }
+.absen-merek { display: flex; align-items: center; gap: 8px; }
+.absen-merek .merek-logo { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--utama); color: #fff; }
+.absen-tanggal { color: var(--teks-2); margin-top: 6px; }
+.absen-jam { font-size: 52px; font-weight: 800; letter-spacing: -1.5px; line-height: 1; }
+.absen-tombol { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+.absen-tombol button { width: 100%; }
+button.besar { padding: 16px; font-size: 16px; border-radius: 12px; }
+.absen-status { padding-top: 12px; border-top: 1px solid var(--garis); }
+.absen-aturan { margin: 0; }
+button.polos-abu { background: transparent; border-color: var(--garis); color: var(--teks-2); }
+button.polos-abu:hover { background: var(--latar); box-shadow: none; }
+.lencana.terlambat { background: var(--kuning-muda); color: var(--kuning); }
+.lencana.belum_absen, .lencana.libur, .lencana.di_luar, .lencana.belum { background: #eef1f6; color: var(--redup); }

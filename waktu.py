@@ -18,6 +18,11 @@ def sekarang():
     return f"{hari_ini().isoformat()} {datetime.now().strftime('%H:%M:%S')}"
 
 
+def jam_sekarang():
+    """Jam server HH:MM untuk check-in/out. Bisa ditimpa lewat config "jam_sekarang" untuk pengujian."""
+    return current_app.config["HRM"].get("jam_sekarang") or datetime.now().strftime("%H:%M")
+
+
 def tanggal_valid(teks):
     """Mengembalikan objek date bila teks berformat YYYY-MM-DD dan tanggalnya ada, selain itu None."""
     if not isinstance(teks, str) or not _RE_TANGGAL.match(teks):

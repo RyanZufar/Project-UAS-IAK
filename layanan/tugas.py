@@ -40,8 +40,10 @@ def buat_tugas(data, client_id):
                 WHERE k.divisi_id = ? AND k.status = 'aktif' AND k.jabatan NOT LIKE '%manager%'
                   AND NOT EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = k.karyawan_id
                                      AND c.tanggal_mulai <= ? AND c.tanggal_selesai >= ?)
+                  AND NOT EXISTS (SELECT 1 FROM absensi a WHERE a.karyawan_id = k.karyawan_id
+                                     AND a.tanggal = ? AND a.keterangan IN ('izin', 'sakit'))
                 ORDER BY terbuka ASC, k.karyawan_id ASC
-                LIMIT 1""", (divisi, hari, hari)).fetchone()
+                LIMIT 1""", (divisi, hari, hari, hari)).fetchone()
         if not calon:
             raise GagalLayanan(f"Divisi {divisi} tidak memiliki karyawan aktif selain manager; tugas tidak dibuat")
         tugas_id = id_berikutnya(conn, "tugas", "tugas_id", "TSK-", 4)
