@@ -343,24 +343,3 @@ body.karir { background: var(--latar); }
 .karir-selesai h1 { margin: 10px 0 6px; font-size: 24px; }
 .karir-centang { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--utama-muda); color: var(--utama); }
 textarea { resize: vertical; font: inherit; }
-
-/* ===== Rekrutmen (tampilan ringkas) ===== */
-.rek-buat > summary { list-style: none; cursor: pointer; }
-.rek-buat > summary::-webkit-details-marker { display: none; }
-.rek-buat > summary .tombol { pointer-events: none; }
-.rek-buat[open] > summary { margin-bottom: 16px; }
-.rek-kepala { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--garis); flex-wrap: wrap; }
-.rek-kepala h2 { margin: 0 0 2px; font-size: 16px; }
-.rek-kuota { display: flex; align-items: center; gap: 8px; }
-.rek-tabel td { vertical-align: middle; }
-.rek-tahap { white-space: nowrap; }
-.rek-tahap .kecil { margin-left: 6px; }
-.rek-aksi { text-align: right; white-space: nowrap; width: 1%; }
-.rek-aksi form + form { margin-left: 6px; }
-.rek-kosong { margin: 0; padding: 14px 20px; }
-tr.redup-baris td { opacity: .55; }
-.tombol.polos, button.polos { background: transparent; border-color: transparent; color: var(--redup); }
-.tombol.polos:hover, button.polos:hover { background: var(--merah-muda); color: var(--merah); box-shadow: none; }
-.rek-tutup > summary { cursor: pointer; padding: 6px 2px; font-weight: 600; }
-.rek-tutup[open] { display: flex; flex-direction: column; gap: 18px; }
-.rek-buat:not([open]) { background: transparent; border-color: transparent; box-shadow: none; padding: 0; }
