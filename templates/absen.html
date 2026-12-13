@@ -7,13 +7,14 @@
   <title>Portal Absen</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="absen">
   <main class="absen-kartu kartu">
     <div class="absen-atas">
-      <div class="absen-merek"><span class="merek-logo">{{ ikon('jam', 18) }}</span><b>Portal Absen</b></div>
+      <div class="absen-merek"><span class="merek-logo"><img src="{{ url_for('static', filename='logo-h10.svg') }}" alt="" width="30" height="30"></span><b>Portal Absen</b></div>
       <form method="post" action="{{ url_for('absen.keluar') }}"><button class="kecil polos-abu">{{ saya.nama.split()[0] }} · Keluar</button></form>
     </div>
 
@@ -28,7 +29,7 @@
 
     <div class="absen-tombol">
       <form method="post" action="{{ url_for('absen.check_in') }}">
-        <button class="besar" {{ 'disabled' if b.status != 'belum_absen' }}>Check-in</button>
+        <button class="besar" {{ 'disabled' if b.status != 'belum_absen' or jam < atur.jam_buka_absen }}>Check-in</button>
       </form>
       <form method="post" action="{{ url_for('absen.check_out') }}">
         <button class="besar kedua" {{ 'disabled' if not b.jam_masuk or b.jam_pulang }}>Check-out</button>
@@ -39,6 +40,7 @@
       Hari ini:
       {% if b.status == 'libur' %}hari libur
       {% elif b.jam_masuk %}masuk {{ b.jam_masuk }}{% if b.jam_pulang %} · pulang {{ b.jam_pulang }}{% endif %} · {{ lencana(b.status) }}
+      {% elif b.status == 'belum_absen' and jam < atur.jam_buka_absen %}belum check-in <span class="redup kecil">· check-in dibuka jam {{ atur.jam_buka_absen }}</span>
       {% elif b.status == 'belum_absen' %}belum check-in
       {% elif b.status == 'alpa' %}{{ lencana('alpa') }} <span class="redup kecil">batas check-in {{ atur.jam_tutup_absen }} sudah lewat</span>
       {% else %}{{ lencana(b.status) }}{% endif %}

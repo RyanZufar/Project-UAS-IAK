@@ -1,49 +1,107 @@
 {% extends "base.html" %}
-{% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
+{% from "_ui.html" import ikon, lencana, avatar, kosong %}
 {% block judul %}Tugas{% endblock %}
+{% block subjudul %}Penugasan lintas sistem dari CRM dan SCM yang dibagikan otomatis ke karyawan aktif pada divisi tujuan.{% endblock %}
 {% block isi %}
 {% set baru = tugas|selectattr('status', 'equalto', 'baru')|list|length %}
 {% set dikerjakan = tugas|selectattr('status', 'equalto', 'dikerjakan')|list|length %}
 {% set selesai = tugas|selectattr('status', 'equalto', 'selesai')|list|length %}
 {% set dari_crm = tugas|selectattr('dari', 'equalto', 'crm')|list|length %}
-<div class="statistik">
-  {{ statistik('Total tugas', tugas|length, 'tugas', 'hijau', dari_crm ~ ' dari CRM · ' ~ (tugas|length - dari_crm) ~ ' dari SCM') }}
-  {{ statistik('Baru', baru, 'tambah', 'biru') }}
-  {{ statistik('Dikerjakan', dikerjakan, 'jam', 'kuning') }}
-  {{ statistik('Selesai', selesai, 'cek', 'ungu') }}
+{% set dari_scm = tugas|length - dari_crm %}
+{% set dibatalkan = tugas|selectattr('hasil', 'equalto', 'dibatalkan')|list|length %}
+
+<div class="ringkas-strip">
+  <div class="ringkas-item">
+    <span class="ringkas-label">Total tugas</span>
+    <span class="ringkas-nilai">{{ tugas|length }}</span>
+    <span class="ringkas-catatan">{{ dari_crm }} dari CRM · {{ dari_scm }} dari SCM</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Baru</span>
+    <span class="ringkas-nilai">{{ baru }}</span>
+    <span class="ringkas-catatan">menunggu mulai dikerjakan</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Dikerjakan</span>
+    <span class="ringkas-nilai">{{ dikerjakan }}</span>
+    <span class="ringkas-catatan">sedang dalam progres</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Selesai</span>
+    <span class="ringkas-nilai">{{ selesai }}</span>
+    <span class="ringkas-catatan">{{ dibatalkan ~ ' dibatalkan' if dibatalkan else 'selesai tuntas' }}</span>
+  </div>
 </div>
 
 <div class="kartu rapat">
   <div class="kartu-kepala">
-    <h2 class="judul-kartu">{{ ikon('tugas') }} Daftar tugas masuk</h2>
+    <h2 class="judul-kartu">{{ ikon('tugas', 15) }} Daftar tugas masuk</h2>
+    <div class="deret-tombol">
+      {% if tugas %}
+        <span class="chip crm">CRM {{ dari_crm }}</span>
+        <span class="chip scm">SCM {{ dari_scm }}</span>
+      {% endif %}
+      <span class="kode redup">{{ tugas|length }} baris</span>
+    </div>
   </div>
+
   {% if tugas %}
   <div class="gulir">
-    <table>
-      <thead><tr><th>Tugas</th><th>Asal</th><th>Judul</th><th>Karyawan ditunjuk</th><th>Tenggat</th><th>Status</th><th>Aksi</th></tr></thead>
+    <table class="rapat">
+      <thead>
+        <tr>
+          <th>Tugas</th>
+          <th>Asal</th>
+          <th>Judul</th>
+          <th>Karyawan ditunjuk</th>
+          <th>Tenggat</th>
+          <th>Status</th>
+          <th class="aksi-kanan">Aksi</th>
+        </tr>
+      </thead>
       <tbody>
       {% for t in tugas %}
         <tr>
-          <td><b class="kode">{{ t.tugas_id }}</b><div class="redup kode">{{ t.ref }}</div></td>
-          <td><span class="chip {{ t.dari }}">{{ t.dari|upper }}</span> <span class="chip divisi">{{ t.divisi_id }}</span></td>
-          <td style="min-width:220px">{{ t.judul }}</td>
-          <td><div class="orang">{{ avatar(t.nama_karyawan, True) }}<div><b>{{ t.nama_karyawan }}</b><small>{{ t.karyawan_id }}</small></div></div></td>
-          <td class="nowrap">{{ t.tenggat }}</td>
-          <td>{% if t.hasil %}{{ lencana(t.hasil, 'selesai · ' ~ t.hasil) }}{% else %}{{ lencana(t.status) }}{% endif %}
-            {% if t.waktu_selesai %}<div class="redup kecil">{{ t.waktu_selesai }}</div>{% endif %}
-            {% if t.catatan %}<div class="kecil">{{ t.catatan }}</div>{% endif %}</td>
+          <td class="nowrap">
+            <b class="kode">{{ t.tugas_id }}</b>
+            <div class="redup kode" style="margin-top:2px">{{ t.ref }}</div>
+          </td>
           <td>
+            <div class="asal-grup">
+              <span class="chip {{ t.dari }}">{{ t.dari|upper }}</span>
+              <span class="chip divisi">{{ t.divisi_id }}</span>
+            </div>
+          </td>
+          <td style="min-width:240px;font-weight:500">{{ t.judul }}</td>
+          <td>
+            <div class="orang">
+              {{ avatar(t.nama_karyawan, True) }}
+              <div>
+                <b>{{ t.nama_karyawan }}</b>
+                <small class="kode">{{ t.karyawan_id }}</small>
+              </div>
+            </div>
+          </td>
+          <td class="kode nowrap">{{ t.tenggat }}</td>
+          <td>
+            {% if t.hasil %}{{ lencana(t.hasil, 'selesai · ' ~ t.hasil) }}{% else %}{{ lencana(t.status) }}{% endif %}
+            {% if t.waktu_selesai %}<div class="redup kode" style="margin-top:3px;font-size:11px">{{ t.waktu_selesai }}</div>{% endif %}
+            {% if t.catatan %}<div class="redup kecil" style="margin-top:2px">{{ t.catatan }}</div>{% endif %}
+          </td>
+          <td class="aksi-kanan">
             {% if t.dari in otomatis and t.status != 'selesai' %}
-              <span class="redup kecil">Diperbarui {{ t.dari|upper }}</span>
+              <span class="tag-sinkron">Diperbarui {{ t.dari|upper }}</span>
             {% elif t.status != 'selesai' %}
-            <form class="sebaris" method="post" action="{{ url_for('web.majukan_tugas', tugas_id=t.tugas_id) }}">
-              {% if t.status == 'baru' %}
-                <button class="kecil kedua">{{ ikon('panah', 14) }} Mulai kerjakan</button>
-              {% else %}
-                <button class="kecil">{{ ikon('centang', 14) }} Tandai selesai</button>
-              {% endif %}
-            </form>
-            {% else %}<span class="redup kecil">—</span>{% endif %}
+              <form class="sebaris" method="post" action="{{ url_for('web.majukan_tugas', tugas_id=t.tugas_id) }}">
+                {% if t.status == 'baru' %}
+                  <button class="kecil kedua">{{ ikon('panah', 13) }} Mulai kerjakan</button>
+                {% else %}
+                  <button class="kecil">{{ ikon('centang', 13) }} Tandai selesai</button>
+                {% endif %}
+              </form>
+            {% else %}
+              <span class="redup kecil">—</span>
+            {% endif %}
           </td>
         </tr>
       {% endfor %}
@@ -51,7 +109,7 @@
     </table>
   </div>
   {% else %}
-    {{ kosong('Belum ada tugas masuk') }}
+    {{ kosong('Belum ada tugas masuk', 'Tugas yang dikirim dari modul CRM atau SCM melalui POST /v1/tugas akan muncul otomatis di sini.') }}
   {% endif %}
 </div>
 {% endblock %}

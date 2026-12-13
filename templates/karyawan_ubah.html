@@ -1,33 +1,63 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, pilih_jabatan %}
 {% block judul %}Ubah data karyawan{% endblock %}
-{% block subjudul %}<a href="{{ url_for('web.karyawan') }}">Karyawan</a> / {{ k.karyawan_id }}{% endblock %}
+{% block subjudul %}<a href="{{ url_for('web.karyawan') }}">Karyawan</a> / <span class="kode">{{ k.karyawan_id }}</span> · {{ k.nama }}{% endblock %}
+{% block aksi_kepala %}
+<a class="tombol kedua" href="{{ url_for('web.karyawan') }}">Kembali ke daftar</a>
+{% endblock %}
 {% block isi %}
-<div class="kartu">
-  <div class="orang" style="margin-bottom:18px">
-    {{ avatar(k.nama) }}
-    <div><b style="font-size:16px">{{ k.nama }}</b><small>{{ k.karyawan_id }} · {{ k.jabatan }} · {{ k.divisi_id }}</small></div>
-    <div style="margin-left:auto">{{ lencana(k.status) }}</div>
+<div class="kartu rapat">
+  <div class="kartu-kepala">
+    <div class="profil-kepala">
+      {{ avatar(k.nama) }}
+      <div class="profil-kepala-info">
+        <b>{{ k.nama }}</b>
+        <small>
+          <span class="kode">{{ k.karyawan_id }}</span>
+          <span>·</span>
+          <span>{{ k.jabatan }}</span>
+          <span>·</span>
+          <span class="chip divisi">{{ k.divisi_id }}</span>
+        </small>
+      </div>
+      {{ lencana(k.status) }}
+    </div>
   </div>
-  <form class="kisi" method="post" action="{{ url_for('web.ubah_karyawan', karyawan_id=k.karyawan_id) }}">
-    <label>Nama <input name="nama" value="{{ k.nama }}" required></label>
-    <label>Divisi
-      <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}" {{ 'selected' if d.divisi_id == k.divisi_id }}>{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
-    </label>
-    <label>Jabatan {{ pilih_jabatan(jabatan, k.jabatan, k.divisi_id) }}</label>
-    <label>Email <input name="email" type="email" value="{{ k.email }}" required></label>
-    <label>Tanggal masuk <input name="tanggal_masuk" type="date" value="{{ k.tanggal_masuk }}" required></label>
-    <label>Gaji pokok <input name="gaji_pokok" value="{{ k.gaji_pokok }}" inputmode="numeric" required></label>
-    <label>Tunjangan <input name="tunjangan" value="{{ k.tunjangan }}" inputmode="numeric" required></label>
-    <label>Status
-      <select name="status" {{ 'disabled' if k.status == 'keluar' }}>
-        {% for s in [k.status] + ([] if k.status == 'keluar' else ['keluar']) %}<option {{ 'selected' if s == k.status }}>{{ s }}</option>{% endfor %}
-      </select>
-    </label>
+
+  <form class="kartu-badan" method="post" action="{{ url_for('web.ubah_karyawan', karyawan_id=k.karyawan_id) }}">
+    {% if k.status == 'keluar' %}
+    <div class="peringatan-kunci">
+      {{ ikon('peringatan', 15) }}
+      <span>Status <b>keluar</b> bersifat final dan tidak dapat diubah kembali{% if k.tanggal_keluar %} (sejak <span class="kode">{{ k.tanggal_keluar }}</span>){% endif %}.</span>
+    </div>
+    {% endif %}
+
+    <div class="form-seksi-judul">Identitas &amp; penempatan</div>
+    <div class="form-grid-4">
+      <label>Nama lengkap <input name="nama" value="{{ k.nama }}" required></label>
+      <label>Divisi
+        <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}" {{ 'selected' if d.divisi_id == k.divisi_id }}>{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
+      </label>
+      <label>Jabatan {{ pilih_jabatan(jabatan, k.jabatan, k.divisi_id) }}</label>
+      <label>Email <input name="email" type="email" value="{{ k.email }}" required></label>
+    </div>
+
+    <div class="form-seksi-judul">Kepegawaian &amp; kompensasi</div>
+    <div class="form-grid-4">
+      <label>Tanggal masuk <input name="tanggal_masuk" class="input-mono" type="date" value="{{ k.tanggal_masuk }}" required></label>
+      <label>Gaji pokok (Rp) <input name="gaji_pokok" class="input-mono" value="{{ k.gaji_pokok }}" inputmode="numeric" required></label>
+      <label>Tunjangan (Rp) <input name="tunjangan" class="input-mono" value="{{ k.tunjangan }}" inputmode="numeric" required></label>
+      <label>Status
+        <select name="status" {{ 'disabled' if k.status == 'keluar' }}>
+          {% for s in [k.status] + ([] if k.status == 'keluar' else ['keluar']) %}<option {{ 'selected' if s == k.status }}>{{ s }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
     {% if k.status == 'keluar' %}<input type="hidden" name="status" value="keluar">{% endif %}
-    <div class="deret-tombol">
-      <button>{{ ikon('centang', 16) }} Simpan</button>
+
+    <div class="form-kaki">
       <a class="tombol kedua" href="{{ url_for('web.karyawan') }}">Batal</a>
+      <button>{{ ikon('centang', 15) }} Simpan perubahan</button>
     </div>
   </form>
 </div>
