@@ -72,6 +72,7 @@ python -m unittest -v
 | `app.py` | Membuat aplikasi Flask, error JSON untuk `/v1` |
 | `api.py` | Endpoint kontrak GD: token, health, karyawan, tugas, status penggajian, reset demo |
 | `web.py`, `templates/`, `static/` | Tampilan: Rekrutmen, Karyawan, Absensi & Cuti, Tugas, KPI, Penggajian, lampu koneksi, log API |
+| `karir.py`, `templates/karir_*.html` | Halaman Karir `/karir` tanpa login: daftar lowongan buka dan form lamaran (nama, email, telepon, link CV opsional). Lamaran masuk ke menu Rekrutmen; HR memilih Interview/Tolak lalu Terima/Tolak, dan Terima langsung menjadikan pelamar karyawan |
 | `layanan/` | Logika bisnis: `tugas`, `kpi`, `penggajian`, `rekrutmen`, `karyawan`, `pengajuan_cuti` |
 | `klien.py` | Client ke Keuangan (token, ulang saat 401, 502 saat gagal terhubung) dan cek health |
 | `db.py` | Skema SQLite, seed, reset |

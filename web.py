@@ -118,7 +118,8 @@ def beranda():
 @bp.get("/rekrutmen")
 def rekrutmen():
     return render_template("rekrutmen.html", lowongan=svc_rekrutmen.daftar_lowongan(),
-                           divisi=svc_karyawan.daftar_divisi(), jabatan=svc_karyawan.daftar_jabatan())
+                           divisi=svc_karyawan.daftar_divisi(), jabatan=svc_karyawan.daftar_jabatan(),
+                           saran_gaji=svc_rekrutmen.saran_gaji(), persen_tunjangan=svc_rekrutmen.PERSEN_TUNJANGAN)
 
 
 @bp.post("/lowongan")
@@ -127,23 +128,23 @@ def buat_lowongan():
     return redirect(url_for("web.rekrutmen"))
 
 
-@bp.post("/pelamar")
-def tambah_pelamar():
-    _jalankan(lambda: svc_rekrutmen.tambah_pelamar(request.form), lambda pid: f"Pelamar {pid} ditambahkan")
-    return redirect(url_for("web.rekrutmen"))
+def _pesan_tahap(h):
+    email = f"(anggap email pemberitahuan dikirim ke {h['email']})"
+    if h["tahap"] == "wawancara":
+        return f"{h['nama']} dipanggil interview {email}"
+    if h["tahap"] == "ditolak":
+        return f"{h['nama']} ditolak {email}"
+    pesan = f"{h['nama']} diterima dan menjadi karyawan {h['karyawan_id']} {email}"
+    if h["tutup"]:
+        pesan += ". Kuota terpenuhi, lowongan ditutup"
+        if h["ditolak_otomatis"]:
+            pesan += f" dan {h['ditolak_otomatis']} pelamar lain otomatis ditolak"
+    return pesan
 
 
 @bp.post("/pelamar/<pelamar_id>/tahap")
 def ubah_tahap(pelamar_id):
-    _jalankan(lambda: svc_rekrutmen.ubah_tahap(pelamar_id, request.form.get("aksi")),
-              lambda h: f"{h[0]} sekarang berada di tahap {h[1]}")
-    return redirect(url_for("web.rekrutmen"))
-
-
-@bp.post("/pelamar/<pelamar_id>/jadikan-karyawan")
-def jadikan_karyawan(pelamar_id):
-    _jalankan(lambda: svc_rekrutmen.jadikan_karyawan(pelamar_id, request.form),
-              lambda h: f"Karyawan baru {h[0]} dibuat" + (" dan lowongan ditutup karena kuota terpenuhi" if h[1] else ""))
+    _jalankan(lambda: svc_rekrutmen.ubah_tahap(pelamar_id, request.form.get("aksi")), _pesan_tahap)
     return redirect(url_for("web.rekrutmen"))
 
 

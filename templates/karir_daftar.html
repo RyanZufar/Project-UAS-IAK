@@ -1,0 +1,23 @@
+{% extends "karir_base.html" %}
+{% from "_ui.html" import ikon, kosong %}
+{% block judul %}Lowongan{% endblock %}
+{% block isi %}
+<section class="karir-sambutan">
+  <h1>Bergabung bersama kami</h1>
+  <p class="redup">Lowongan yang sedang dibuka. Pilih posisi, isi data singkat, dan tim HR akan menghubungimu lewat email.</p>
+</section>
+{% if lowongan %}
+<div class="karir-grid">
+  {% for l in lowongan %}
+  <a class="kartu karir-kartu" href="{{ url_for('karir.lowongan', lowongan_id=l.lowongan_id) }}">
+    <div class="redup kecil">{{ l.nama_divisi }}</div>
+    <h2>{{ l.jabatan }}</h2>
+    {% if l.deskripsi %}<p class="karir-ringkas">{{ l.deskripsi }}</p>{% endif %}
+    <div class="karir-info"><span>{{ l.kuota }} posisi</span><span class="karir-lamar">Lamar {{ ikon('panah', 14) }}</span></div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="kartu">{{ kosong('Belum ada lowongan yang dibuka', 'Silakan kembali lagi nanti.') }}</div>
+{% endif %}
+{% endblock %}

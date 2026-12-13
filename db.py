@@ -144,7 +144,9 @@ CREATE TABLE IF NOT EXISTS lowongan (
     jabatan     TEXT NOT NULL,
     kuota       INTEGER NOT NULL CHECK (kuota >= 1),
     status      TEXT NOT NULL CHECK (status IN ('buka', 'tutup')),
-    dibuat_pada TEXT NOT NULL
+    dibuat_pada TEXT NOT NULL,
+    gaji_pokok  INTEGER,
+    deskripsi   TEXT
 );
 
 CREATE TABLE IF NOT EXISTS pelamar (
@@ -155,7 +157,10 @@ CREATE TABLE IF NOT EXISTS pelamar (
     telepon     TEXT,
     tahap       TEXT NOT NULL CHECK (tahap IN ('melamar', 'seleksi', 'wawancara', 'diterima', 'ditolak')),
     karyawan_id TEXT,
-    dibuat_pada TEXT NOT NULL
+    dibuat_pada TEXT NOT NULL,
+    link_cv     TEXT,
+    sumber      TEXT,
+    catatan     TEXT
 );
 
 CREATE TABLE IF NOT EXISTS log_api (
@@ -241,6 +246,12 @@ def _tambah_kolom_baru(conn):
         conn.execute("ALTER TABLE tugas ADD COLUMN hasil TEXT CHECK (hasil IN ('berhasil', 'gagal', 'dibatalkan'))")
     if "catatan" not in ada:
         conn.execute("ALTER TABLE tugas ADD COLUMN catatan TEXT")
+    for tabel, kolom in (("lowongan", ("gaji_pokok INTEGER", "deskripsi TEXT")),
+                         ("pelamar", ("link_cv TEXT", "sumber TEXT", "catatan TEXT"))):
+        ada = {r["name"] for r in conn.execute(f"PRAGMA table_info({tabel})")}
+        for k in kolom:
+            if k.split()[0] not in ada:
+                conn.execute(f"ALTER TABLE {tabel} ADD COLUMN {k}")
 
 
 def muat_seed(conn):

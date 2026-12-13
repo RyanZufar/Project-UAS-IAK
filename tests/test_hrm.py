@@ -5,6 +5,7 @@ Keuangan diganti mock_keuangan yang dipanggil lewat test client (tanpa jaringan)
 """
 import json
 import shutil
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -373,9 +374,9 @@ class UjiHRM(unittest.TestCase):
 
     def test_jabatan_harus_dari_daftar_divisi(self):
         # Lowongan: jabatan ketik bebas atau milik divisi lain ditolak.
-        self.form("/lowongan", divisi_id="LIS", jabatan="Manajer Lisensi", kuota="1")
+        self.form("/lowongan", divisi_id="LIS", jabatan="Manajer Lisensi", kuota="1", gaji_pokok="9000000")
         self.assertIn("tidak tersedia untuk divisi LIS", self._flash())
-        self.form("/lowongan", divisi_id="LIS", jabatan="Support Agent", kuota="1")
+        self.form("/lowongan", divisi_id="LIS", jabatan="Support Agent", kuota="1", gaji_pokok="9000000")
         self.assertIn("tidak tersedia", self._flash())
         self.assertEqual(self.query("SELECT COUNT(*) FROM lowongan")[0][0], 0)
         # Tambah karyawan juga diperiksa.
@@ -399,28 +400,90 @@ class UjiHRM(unittest.TestCase):
         self.assertNotIn('<input name="jabatan"', halaman)
         self.assertIn("Backend Dev (lama)", self.c.get("/karyawan/EMP-002/ubah").get_data(as_text=True))
 
-    def test_rekrutmen_sampai_karyawan(self):
-        self.form("/lowongan", divisi_id="SUP", jabatan="Support Agent", kuota="1")
-        self.form("/pelamar", lowongan_id="LOW-001", nama="Rani", email="rani@contoh.id")
-        for _ in range(3):
-            self.form("/pelamar/APL-0001/tahap", aksi="maju")
-        self.form("/pelamar/APL-0001/jadikan-karyawan", gaji_pokok="0", tunjangan="700000")
+    def lamar(self, nama, email, lowongan="LOW-001", **lain):
+        tamu = self.app.test_client()  # halaman Karir tanpa login
+        return tamu.post(f"/karir/{lowongan}", data={"nama": nama, "email": email, "telepon": "081234567890", **lain})
+
+    def test_rekrutmen_dari_karir_sampai_karyawan(self):
+        self.form("/lowongan", divisi_id="SUP", jabatan="Support Agent", kuota="1", gaji_pokok="0")
         self.assertIn("lebih dari 0", self._flash())
-        self.form("/pelamar/APL-0001/jadikan-karyawan", gaji_pokok="7000000", tunjangan="0")
-        self.assertEqual(self.query("SELECT tunjangan FROM karyawan WHERE karyawan_id = 'EMP-023'")[0][0], 0)
-        self.form("/karyawan/EMP-023/ubah", nama="Rani", divisi_id="SUP", jabatan="Support Agent", email="rani@contoh.id",
-                  tanggal_masuk="2026-12-31", gaji_pokok="7000000", tunjangan="700000", status="aktif")
+        self.form("/lowongan", divisi_id="SUP", jabatan="Support Agent", kuota="1", gaji_pokok="7.000.000",
+                  deskripsi="Menjawab keluhan pelanggan")
+        tamu = self.app.test_client()
+        daftar = tamu.get("/karir").get_data(as_text=True)
+        self.assertIn("Support Agent", daftar)
+        self.assertIn("Menjawab keluhan pelanggan", daftar)
+        self.assertNotIn("7.000.000", daftar)  # gaji tidak ditampilkan ke publik
+        # Lamaran: validasi, lalu berhasil dengan nomor lamaran
+        self.assertIn("Format email", self.lamar("Rani", "rani-bukan-email").get_data(as_text=True))
+        self.assertIn("Link CV", self.lamar("Rani", "rani@contoh.id", link_cv="javascript:alert(1)").get_data(as_text=True))
+        r = self.lamar("Rani", "Rani@Contoh.id", link_cv="https://drive.contoh/cv-rani")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("APL-0001", tamu.get(r.headers["Location"]).get_data(as_text=True))
+        self.assertIn("sudah pernah melamar", self.lamar("Rani lagi", "rani@contoh.id").get_data(as_text=True))
+        self.lamar("Budi", "budi@contoh.id")
+        self.lamar("Sari", "sari@contoh.id")
+        p = self.query("SELECT * FROM pelamar WHERE pelamar_id = 'APL-0001'")[0]
+        self.assertEqual((p["email"], p["sumber"], p["tahap"], p["link_cv"]),
+                         ("rani@contoh.id", "karir", "melamar", "https://drive.contoh/cv-rani"))
+        halaman = self.c.get("/rekrutmen").get_data(as_text=True)
+        self.assertIn("Lihat CV", halaman)
+        self.assertNotIn("Tambah pelamar", halaman)
+        # Terima harus lewat interview dulu
+        self.form("/pelamar/APL-0001/tahap", aksi="terima")
+        self.assertIn("interview dulu", self._flash())
+        self.form("/pelamar/APL-0001/tahap", aksi="interview")
+        self.assertIn("anggap email pemberitahuan dikirim ke rani@contoh.id", self._flash())
+        self.form("/pelamar/APL-0002/tahap", aksi="tolak")
+        self.form("/pelamar/APL-0002/tahap", aksi="interview")
+        self.assertIn("sudah ditolak", self._flash())
+        # Terima -> langsung karyawan dengan gaji lowongan, tunjangan 10%, masuk hari ini
+        self.form("/pelamar/APL-0001/tahap", aksi="terima")
+        self.assertIn("menjadi karyawan EMP-023", self._flash())
         k = self.query("SELECT * FROM karyawan WHERE karyawan_id = 'EMP-023'")[0]
-        self.assertEqual((k["nama"], k["divisi_id"], k["status"], k["tanggal_masuk"]), ("Rani", "SUP", "aktif", "2026-12-31"))
+        self.assertEqual((k["nama"], k["divisi_id"], k["jabatan"], k["email"], k["status"], k["tanggal_masuk"],
+                          k["gaji_pokok"], k["tunjangan"]),
+                         ("Rani", "SUP", "Support Agent", "rani@contoh.id", "aktif", "2026-12-31", 7000000, 700000))
+        # Kuota 1 terpenuhi: lowongan tutup, Sari (masih menunggu) otomatis ditolak, Karir tidak menerima lagi
         self.assertEqual(self.query("SELECT status FROM lowongan")[0][0], "tutup")
-        self.form("/pelamar", lowongan_id="LOW-001", nama="Budi", email="b@contoh.id")
-        self.assertIn("tutup", self._flash())
+        sari = self.query("SELECT tahap, catatan FROM pelamar WHERE pelamar_id = 'APL-0003'")[0]
+        self.assertEqual(tuple(sari), ("ditolak", "Kuota terpenuhi"))
+        self.assertNotIn("Support Agent", tamu.get("/karir").get_data(as_text=True))
+        self.assertEqual(self.lamar("Dodi", "dodi@contoh.id").status_code, 404)
         # Karyawan baru ikut digaji penuh tapi tidak dinilai di bulan pertama.
         self.semua_skor(1)
         self.form("/kpi/2026-12/hitung")
         self.assertEqual(self.query("SELECT kategori FROM penilaian_kinerja WHERE karyawan_id = 'EMP-023'")[0][0], "tidak_dinilai")
         self.form("/penggajian/2026-12/hitung")
         self.assertEqual(self.query("SELECT jumlah FROM penggajian")[0][0], 312180000 + 7700000)
+
+    def test_lowongan_lama_tanpa_gaji_dan_database_lama(self):
+        # Lowongan dari versi sebelumnya (tanpa gaji) memakai gaji terendah karyawan berjabatan sama
+        with self.app.app_context():
+            from db import get_db
+            get_db().execute("""INSERT INTO lowongan (lowongan_id, divisi_id, jabatan, kuota, status, dibuat_pada)
+                                VALUES ('LOW-001', 'SUP', 'Support Agent', 2, 'buka', '2026-12-01')""")
+            get_db().execute("""INSERT INTO pelamar (pelamar_id, lowongan_id, nama, email, tahap, dibuat_pada)
+                                VALUES ('APL-0001', 'LOW-001', 'Lama', 'lama@contoh.id', 'seleksi', '2026-12-01')""")
+        self.form("/pelamar/APL-0001/tahap", aksi="interview")
+        self.form("/pelamar/APL-0001/tahap", aksi="terima")
+        k = self.query("SELECT gaji_pokok, tunjangan FROM karyawan WHERE karyawan_id = 'EMP-023'")[0]
+        self.assertEqual(tuple(k), (6800000, 680000))
+        self.assertEqual(self.query("SELECT status FROM lowongan")[0][0], "buka")  # kuota 2, baru terisi 1
+        # Database lama tanpa kolom baru ditambah kolomnya otomatis
+        lama = Path(self.tmp) / "lama3.db"
+        conn = sqlite3.connect(lama)
+        conn.execute("""CREATE TABLE lowongan (lowongan_id TEXT PRIMARY KEY, divisi_id TEXT NOT NULL, jabatan TEXT NOT NULL,
+                        kuota INTEGER NOT NULL, status TEXT NOT NULL, dibuat_pada TEXT NOT NULL)""")
+        conn.execute("""CREATE TABLE pelamar (pelamar_id TEXT PRIMARY KEY, lowongan_id TEXT NOT NULL, nama TEXT NOT NULL,
+                        email TEXT NOT NULL, telepon TEXT, tahap TEXT NOT NULL, karyawan_id TEXT, dibuat_pada TEXT NOT NULL)""")
+        conn.commit()
+        conn.close()
+        app = create_app(dict(self.app.config["HRM"], database=str(lama)))
+        with app.app_context():
+            from db import get_db
+            self.assertTrue({"gaji_pokok", "deskripsi"} <= {r["name"] for r in get_db().execute("PRAGMA table_info(lowongan)")})
+            self.assertTrue({"link_cv", "sumber", "catatan"} <= {r["name"] for r in get_db().execute("PRAGMA table_info(pelamar)")})
 
     def test_status_keluar_final_dan_cuti_dipendekkan(self):
         self.form("/karyawan/EMP-010/status", status="aktif")
@@ -556,7 +619,7 @@ class UjiHRM(unittest.TestCase):
 
     def test_reset_demo(self):
         self.tugas("scm", "LIS", "R1")
-        self.form("/lowongan", divisi_id="SUP", jabatan="Support Agent", kuota="1")
+        self.form("/lowongan", divisi_id="SUP", jabatan="Support Agent", kuota="1", gaji_pokok="7000000")
         h_demo = self.token("demo")
         self.assertEqual(self.c.post("/v1/demo/reset", headers=self.token("crm")).status_code, 401)
         self.assertEqual(self.c.post("/v1/demo/reset", headers=h_demo).status_code, 200)
@@ -569,7 +632,7 @@ class UjiHRM(unittest.TestCase):
         self.tugas("scm", "LIS", "R1")
         self.siap_kirim()
         for url in ("/tugas", "/karyawan", "/karyawan/EMP-001/ubah", "/absensi", "/kpi", "/penggajian",
-                    "/rekrutmen", "/log-api"):
+                    "/rekrutmen", "/log-api", "/karir"):
             self.assertEqual(self.c.get(url).status_code, 200, url)
         self.assertEqual(self.c.get("/").status_code, 302)
         self.assertEqual(self.c.get("/status-koneksi").get_json(), {"crm": False, "scm": False, "keuangan": True})

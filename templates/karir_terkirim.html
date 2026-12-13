@@ -1,0 +1,12 @@
+{% extends "karir_base.html" %}
+{% from "_ui.html" import ikon %}
+{% block judul %}Lamaran terkirim{% endblock %}
+{% block isi %}
+<div class="kartu karir-selesai">
+  <div class="karir-centang">{{ ikon('centang', 28) }}</div>
+  <h1>Lamaran terkirim</h1>
+  {% if no %}<p>Nomor lamaranmu <b class="kode">{{ no }}</b>.</p>{% endif %}
+  <p class="redup">Tim HR akan meninjau lamaranmu dan mengabarkan hasilnya lewat email.</p>
+  <p><a href="{{ url_for('karir.daftar') }}">← Lihat lowongan lain</a></p>
+</div>
+{% endblock %}

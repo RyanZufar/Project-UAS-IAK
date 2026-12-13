@@ -1,0 +1,26 @@
+{% extends "karir_base.html" %}
+{% from "_ui.html" import ikon %}
+{% block judul %}{{ low.jabatan }}{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('karir.daftar') }}">← Semua lowongan</a></p>
+<div class="karir-detail">
+  <section class="kartu">
+    <div class="redup kecil">{{ low.nama_divisi }}</div>
+    <h1 style="margin:4px 0 10px">{{ low.jabatan }}</h1>
+    <div class="karir-info" style="justify-content:flex-start;gap:16px"><span>{{ low.kuota }} posisi</span><span>Penempatan divisi {{ low.divisi_id }}</span></div>
+    {% if low.deskripsi %}<div class="karir-deskripsi">{{ low.deskripsi }}</div>{% endif %}
+  </section>
+  <section class="kartu">
+    <h2 class="judul-kartu">Kirim lamaran</h2>
+    {% if galat %}<div class="pesan gagal" role="alert" style="margin-top:12px">{{ ikon('peringatan', 16) }}<span>{{ galat }}</span></div>{% endif %}
+    <form method="post" class="tumpuk" style="margin-top:14px">
+      <label>Nama lengkap <input name="nama" value="{{ isian.get('nama', '') }}" maxlength="100" required></label>
+      <label>Email <input name="email" type="email" value="{{ isian.get('email', '') }}" maxlength="120" required></label>
+      <label>Telepon <input name="telepon" value="{{ isian.get('telepon', '') }}" placeholder="08xxxxxxxxxx" maxlength="20" required></label>
+      <label>Link CV <span class="redup kecil">(opsional, misalnya Google Drive)</span>
+        <input name="link_cv" type="url" value="{{ isian.get('link_cv', '') }}" placeholder="https://" maxlength="300"></label>
+      <div><button>{{ ikon('kirim', 16) }} Kirim lamaran</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

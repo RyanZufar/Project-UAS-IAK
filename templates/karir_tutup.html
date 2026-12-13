@@ -1,0 +1,7 @@
+{% extends "karir_base.html" %}
+{% from "_ui.html" import kosong %}
+{% block judul %}Lowongan ditutup{% endblock %}
+{% block isi %}
+<div class="kartu">{{ kosong(pesan, 'Lowongan ini sudah tidak menerima lamaran.') }}</div>
+<p><a href="{{ url_for('karir.daftar') }}">← Lihat lowongan lain</a></p>
+{% endblock %}

@@ -1,46 +1,36 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, statistik, kosong, pilih_jabatan %}
 {% block judul %}Rekrutmen{% endblock %}
+{% block aksi_kepala %}
+<a class="tombol kedua" href="{{ url_for('karir.daftar') }}" target="_blank" rel="noopener">{{ ikon('panah', 16) }} Buka halaman Karir</a>
+{% endblock %}
 {% block isi %}
 {% set semua = [] %}{% for x in lowongan %}{% set _ = semua.extend(x.pelamar) %}{% endfor %}
 {% set buka = lowongan|selectattr('l.status', 'equalto', 'buka')|list %}
-{% set proses = semua|selectattr('tahap', 'in', ['melamar', 'seleksi', 'wawancara'])|list|length %}
-{% set jadi = semua|selectattr('karyawan_id')|list|length %}
+{% set menunggu = semua|selectattr('tahap', 'in', ['melamar', 'seleksi', 'wawancara'])|list|length %}
 <div class="statistik">
   {{ statistik('Lowongan buka', buka|length, 'rekrutmen', 'hijau', (lowongan|length) ~ ' lowongan total') }}
-  {{ statistik('Pelamar', semua|length, 'karyawan', 'biru', proses ~ ' masih dalam proses') }}
-  {{ statistik('Diterima', semua|selectattr('tahap', 'equalto', 'diterima')|list|length, 'cek', 'ungu', jadi ~ ' sudah menjadi karyawan') }}
+  {{ statistik('Pelamar', semua|length, 'karyawan', 'biru', menunggu ~ ' menunggu keputusan') }}
+  {{ statistik('Diterima', semua|selectattr('tahap', 'equalto', 'diterima')|list|length, 'cek', 'ungu', 'langsung menjadi karyawan') }}
   {{ statistik('Ditolak', semua|selectattr('tahap', 'equalto', 'ditolak')|list|length, 'silang', 'merah') }}
 </div>
 
-<div class="grid2">
-  <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('tambah') }} Buat lowongan</h2>
-    <form class="kisi" method="post" action="{{ url_for('web.buat_lowongan') }}" style="margin-top:14px">
-      <label>Divisi
-        <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}">{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
-      </label>
-      <label>Jabatan {{ pilih_jabatan(jabatan) }}</label>
-      <label>Kuota <input name="kuota" type="number" min="1" value="1" required></label>
-      <div><button>{{ ikon('tambah', 16) }} Buat lowongan</button></div>
-    </form>
-  </div>
-  <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('tambah_orang') }} Tambah pelamar</h2>
-    {% if buka %}
-    <form class="kisi" method="post" action="{{ url_for('web.tambah_pelamar') }}" style="margin-top:14px">
-      <label>Lowongan
-        <select name="lowongan_id">{% for x in buka %}<option value="{{ x.l.lowongan_id }}">{{ x.l.lowongan_id }} · {{ x.l.jabatan }} ({{ x.l.divisi_id }})</option>{% endfor %}</select>
-      </label>
-      <label>Nama <input name="nama" required></label>
-      <label>Email <input name="email" type="email" required></label>
-      <label>Telepon <input name="telepon" placeholder="opsional"></label>
-      <div><button>{{ ikon('tambah', 16) }} Tambah pelamar</button></div>
-    </form>
-    {% else %}
-      {{ kosong('Belum ada lowongan yang buka') }}
-    {% endif %}
-  </div>
+<div class="kartu">
+  <h2 class="judul-kartu">{{ ikon('tambah') }} Buat lowongan</h2>
+  <form class="kisi" method="post" action="{{ url_for('web.buat_lowongan') }}" style="margin-top:14px" id="form-lowongan">
+    <label>Divisi
+      <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}">{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
+    </label>
+    <label>Jabatan {{ pilih_jabatan(jabatan) }}</label>
+    <label>Kuota <input name="kuota" type="number" min="1" value="1" required></label>
+    <label>Gaji pokok <input name="gaji_pokok" inputmode="numeric" required data-saran='{{ saran_gaji|tojson }}'></label>
+    <label style="grid-column: 1 / -1">Deskripsi <span class="redup kecil">(opsional, tampil di halaman Karir)</span>
+      <textarea name="deskripsi" rows="3" maxlength="1000" placeholder="Tugas utama dan syarat singkat"></textarea></label>
+    <div style="grid-column: 1 / -1" class="deret-tombol">
+      <button>{{ ikon('tambah', 16) }} Buat lowongan</button>
+      <span class="redup kecil">Tunjangan otomatis {{ persen_tunjangan }}% dari gaji pokok. Gaji terisi otomatis dari gaji terendah karyawan berjabatan sama dan bisa diubah.</span>
+    </div>
+  </form>
 </div>
 
 {% for x in lowongan %}
@@ -51,10 +41,12 @@
         <h2 class="judul-kartu">{{ ikon('rekrutmen') }} {{ x.l.jabatan }} <span class="kode redup">{{ x.l.lowongan_id }}</span></h2>
         <div class="saluran">
           <span class="chip divisi">{{ x.l.divisi_id }} · {{ x.l.nama_divisi }}</span>
-          {% for t in ['melamar', 'seleksi', 'wawancara', 'diterima', 'ditolak'] %}
-            <span>{{ t }}<b>{{ x.pelamar|selectattr('tahap', 'equalto', t)|list|length }}</b></span>
+          <span>gaji pokok<b>{{ x.l.gaji_pokok|rupiah }}</b></span>
+          {% for t, label in [('melamar', 'melamar'), ('wawancara', 'interview'), ('diterima', 'diterima'), ('ditolak', 'ditolak')] %}
+            <span>{{ label }}<b>{{ x.pelamar|selectattr('tahap', 'in', [t, 'seleksi'] if t == 'melamar' else [t])|list|length }}</b></span>
           {% endfor %}
         </div>
+        {% if x.l.deskripsi %}<p class="redup kecil" style="margin:8px 0 0;white-space:pre-line">{{ x.l.deskripsi }}</p>{% endif %}
       </div>
       <div class="kuota">
         <div style="display:flex;justify-content:space-between;gap:12px"><span class="redup kecil">Kuota terisi</span>{{ lencana(x.l.status) }}</div>
@@ -66,31 +58,33 @@
   {% if x.pelamar %}
   <div class="gulir">
     <table>
-      <thead><tr><th>Pelamar</th><th>Tahap</th><th>Aksi</th></tr></thead>
+      <thead><tr><th>Pelamar</th><th>Kontak</th><th>Tahap</th><th>Keputusan</th></tr></thead>
       <tbody>
       {% for p in x.pelamar %}
         <tr>
-          <td><div class="orang">{{ avatar(p.nama, True) }}<div><b>{{ p.nama }}</b><small>{{ p.pelamar_id }} · {{ p.email }}{{ ' · ' ~ p.telepon if p.telepon }}</small></div></div></td>
-          <td>{{ lencana(p.tahap) }}{% if p.karyawan_id %}<div class="redup kecil">menjadi {{ p.karyawan_id }}</div>{% endif %}</td>
+          <td><div class="orang">{{ avatar(p.nama, True) }}<div><b>{{ p.nama }}</b><small>{{ p.pelamar_id }} · {{ p.dibuat_pada[:10] }}{{ ' · lewat Karir' if p.sumber == 'karir' }}</small></div></div></td>
+          <td class="kecil">{{ p.email }}{% if p.telepon %}<div class="redup">{{ p.telepon }}</div>{% endif %}
+            {% if p.link_cv %}<div><a href="{{ p.link_cv }}" target="_blank" rel="noopener noreferrer">Lihat CV</a></div>{% endif %}</td>
+          <td>{{ lencana('wawancara', 'interview') if p.tahap == 'wawancara' else lencana('melamar') if p.tahap == 'seleksi' else lencana(p.tahap) }}
+            {% if p.karyawan_id %}<div class="redup kecil">menjadi {{ p.karyawan_id }}</div>{% endif %}
+            {% if p.catatan %}<div class="redup kecil">{{ p.catatan }}</div>{% endif %}</td>
           <td>
-            {% if p.tahap not in ('diterima', 'ditolak') %}
+            {% if p.tahap in ('melamar', 'seleksi', 'wawancara') %}
               <div class="deret-tombol">
                 <form class="sebaris" method="post" action="{{ url_for('web.ubah_tahap', pelamar_id=p.pelamar_id) }}">
-                  <input type="hidden" name="aksi" value="maju"><button class="kecil">{{ ikon('panah', 14) }} Maju ke {{ {'melamar': 'seleksi', 'seleksi': 'wawancara', 'wawancara': 'diterima'}[p.tahap] }}</button>
+                  {% if p.tahap == 'wawancara' %}
+                    <input type="hidden" name="aksi" value="terima">
+                    <button class="kecil" {{ 'disabled' if x.l.status != 'buka' }}
+                            onclick="return confirm('Terima {{ p.nama }}? Ia langsung menjadi karyawan {{ x.l.jabatan }} dengan gaji pokok {{ x.l.gaji_pokok|rupiah }}.')">{{ ikon('centang', 14) }} Terima</button>
+                  {% else %}
+                    <input type="hidden" name="aksi" value="interview">
+                    <button class="kecil kedua">{{ ikon('panah', 14) }} Interview</button>
+                  {% endif %}
                 </form>
                 <form class="sebaris" method="post" action="{{ url_for('web.ubah_tahap', pelamar_id=p.pelamar_id) }}">
                   <input type="hidden" name="aksi" value="tolak"><button class="kecil bahaya">{{ ikon('silang', 14) }} Tolak</button>
                 </form>
               </div>
-            {% elif p.tahap == 'diterima' and not p.karyawan_id and x.l.status == 'buka' %}
-              <form class="kisi" method="post" action="{{ url_for('web.jadikan_karyawan', pelamar_id=p.pelamar_id) }}" style="grid-template-columns: repeat(auto-fill, minmax(140px, 1fr))">
-                <label>Jabatan {{ pilih_jabatan(jabatan, x.l.jabatan, x.l.divisi_id, x.l.divisi_id) }}</label>
-                <label>Gaji pokok <input name="gaji_pokok" inputmode="numeric" placeholder="7000000" required></label>
-                <label>Tunjangan <input name="tunjangan" inputmode="numeric" placeholder="700000" required></label>
-                <label>Tanggal masuk <input name="tanggal_masuk" type="date"></label>
-                <label>Email <input name="email" value="{{ p.email }}"></label>
-                <div><button class="kecil">{{ ikon('tambah_orang', 14) }} Jadikan karyawan</button></div>
-              </form>
             {% else %}<span class="redup kecil">—</span>{% endif %}
           </td>
         </tr>
@@ -99,10 +93,24 @@
     </table>
   </div>
   {% else %}
-    {{ kosong('Belum ada pelamar') }}
+    {{ kosong('Belum ada pelamar', 'Lamaran dari halaman Karir akan muncul di sini.') if x.l.status == 'buka' else kosong('Tidak ada pelamar') }}
   {% endif %}
 </div>
 {% else %}
-<div class="kartu">{{ kosong('Belum ada lowongan') }}</div>
+<div class="kartu">{{ kosong('Belum ada lowongan', 'Lowongan yang dibuat akan tampil di halaman Karir.') }}</div>
 {% endfor %}
+
+<script>
+  // Gaji pokok terisi otomatis sesuai jabatan, selama HR belum mengetik sendiri.
+  document.addEventListener("DOMContentLoaded", function () {
+    var form = document.getElementById("form-lowongan");
+    var gaji = form.querySelector("[name=gaji_pokok]"), jab = form.querySelector("[name=jabatan]");
+    var saran = JSON.parse(gaji.dataset.saran || "{}"), diketik = false;
+    gaji.addEventListener("input", function () { diketik = true; });
+    function isi() { if (!diketik && saran[jab.value]) gaji.value = saran[jab.value]; }
+    jab.addEventListener("change", isi);
+    form.querySelector("[name=divisi_id]").addEventListener("change", function () { setTimeout(isi, 0); });
+    setTimeout(isi, 0);
+  });
+</script>
 {% endblock %}
