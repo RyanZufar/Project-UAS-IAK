@@ -427,7 +427,7 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual((p["email"], p["sumber"], p["tahap"], p["link_cv"]),
                          ("rani@contoh.id", "karir", "melamar", "https://drive.contoh/cv-rani"))
         halaman = self.c.get("/rekrutmen").get_data(as_text=True)
-        self.assertIn("Lihat CV", halaman)
+        self.assertIn(">CV ↗<", halaman)
         self.assertNotIn("Tambah pelamar", halaman)
         # Terima harus lewat interview dulu
         self.form("/pelamar/APL-0001/tahap", aksi="terima")
