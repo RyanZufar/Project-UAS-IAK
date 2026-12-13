@@ -14,7 +14,7 @@
     <label>Jabatan {{ pilih_jabatan(jabatan) }}</label>
     <label>Kuota <input name="kuota" type="number" min="1" value="1" required></label>
     <label>Gaji pokok <input name="gaji_pokok" inputmode="numeric" required data-saran='{{ saran_gaji|tojson }}'></label>
-    <label style="grid-column: 1 / -1">Deskripsi <span class="redup kecil">(opsional, tampil di halaman Karir)</span>
+    <label style="grid-column: 1 / -1">Deskripsi
       <textarea name="deskripsi" rows="3" maxlength="1000" placeholder="Tugas utama dan syarat singkat"></textarea></label>
     <div style="grid-column: 1 / -1" class="deret-tombol">
       <button>{{ ikon('tambah', 16) }} Buat lowongan</button>
