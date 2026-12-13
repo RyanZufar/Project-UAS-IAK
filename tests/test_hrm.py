@@ -465,8 +465,10 @@ class UjiHRM(unittest.TestCase):
                                 VALUES ('LOW-001', 'SUP', 'Support Agent', 2, 'buka', '2026-12-01')""")
             get_db().execute("""INSERT INTO pelamar (pelamar_id, lowongan_id, nama, email, tahap, dibuat_pada)
                                 VALUES ('APL-0001', 'LOW-001', 'Lama', 'lama@contoh.id', 'seleksi', '2026-12-01')""")
+        self.assertIn("2 posisi tersedia", self.app.test_client().get("/karir").get_data(as_text=True))
         self.form("/pelamar/APL-0001/tahap", aksi="interview")
         self.form("/pelamar/APL-0001/tahap", aksi="terima")
+        self.assertIn("1 posisi tersedia", self.app.test_client().get("/karir/LOW-001").get_data(as_text=True))
         k = self.query("SELECT gaji_pokok, tunjangan FROM karyawan WHERE karyawan_id = 'EMP-023'")[0]
         self.assertEqual(tuple(k), (6800000, 680000))
         self.assertEqual(self.query("SELECT status FROM lowongan")[0][0], "buka")  # kuota 2, baru terisi 1

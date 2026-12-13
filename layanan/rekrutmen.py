@@ -50,15 +50,18 @@ def buat_lowongan(form):
 
 # ----- Halaman Karir (publik) -----
 
+# Posisi yang masih tersedia = kuota dikurangi pelamar yang sudah diterima menjadi karyawan.
+_SISA = "(l.kuota - (SELECT COUNT(*) FROM pelamar p WHERE p.lowongan_id = l.lowongan_id AND p.karyawan_id IS NOT NULL)) AS sisa"
+
 def lowongan_buka():
     return get_db().execute(
-        """SELECT l.*, d.nama AS nama_divisi FROM lowongan l JOIN divisi d USING (divisi_id)
+        f"""SELECT l.*, d.nama AS nama_divisi, {_SISA} FROM lowongan l JOIN divisi d USING (divisi_id)
             WHERE l.status = 'buka' ORDER BY l.lowongan_id DESC""").fetchall()
 
 
 def ambil_lowongan_buka(lowongan_id):
     low = get_db().execute(
-        """SELECT l.*, d.nama AS nama_divisi FROM lowongan l JOIN divisi d USING (divisi_id)
+        f"""SELECT l.*, d.nama AS nama_divisi, {_SISA} FROM lowongan l JOIN divisi d USING (divisi_id)
             WHERE l.lowongan_id = ?""", (lowongan_id,)).fetchone()
     if not low or low["status"] != "buka":
         raise GagalLayanan("Lowongan ini tidak ditemukan atau sudah ditutup", 404)
