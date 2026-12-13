@@ -757,7 +757,7 @@ class UjiHRM(unittest.TestCase):
         dobel = self.ajukan_cuti()
         self.assertEqual((dobel.status_code, dobel.get_json()["id_cuti"]), (409, "CUT-0001"))
         self.assertEqual(self.ajukan_cuti(tanggal_mulai="2027-01-13", tanggal_selesai="2027-01-15").status_code, 409)
-        self.assertEqual(self.ajukan_cuti(client="crm").status_code, 401)
+        self.assertEqual(self.ajukan_cuti(client="demo").status_code, 401)  # hanya sistem lain
         for salah in ({"jenis_cuti": "liburan"}, {"tanggal_selesai": "2027-01-01"}, {"tanggal_mulai": "2026-12-30"},
                       {"tanggal_mulai": "11-01-2027"}, {"jenis_cuti": ""}):
             self.assertEqual(self.ajukan_cuti(**salah).status_code, 400, salah)
@@ -775,7 +775,19 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual([(c["id_cuti"][:4], c["status"], c["sumber"]) for c in dari_hr], [("HRM-", "disetujui", "hrm")])
         self.assertEqual(self.c.get("/v1/cuti", headers=h).status_code, 400)
         self.assertEqual(self.c.get("/v1/cuti?id_pegawai=EMP-999", headers=h).status_code, 404)
-        self.assertEqual(self.c.get("/v1/cuti?id_pegawai=EMP-011", headers=self.token("crm")).status_code, 401)
+        self.assertEqual(self.c.get("/v1/cuti?id_pegawai=EMP-011", headers=self.token("demo")).status_code, 401)
+
+    def test_pengajuan_cuti_dari_crm_dan_keuangan(self):
+        for client, kid, id_cuti in (("crm", "EMP-011", "CUT-0001"), ("keuangan", "EMP-012", "CUT-0002")):
+            r = self.ajukan_cuti(client=client, id_pegawai=kid)
+            self.assertEqual(r.status_code, 201, r.get_json())
+            self.assertEqual((r.get_json()["id_cuti"], r.get_json()["sumber"]), (id_cuti, client))
+            riwayat = self.c.get(f"/v1/cuti?id_pegawai={kid}", headers=self.token(client)).get_json()["cuti"]
+            self.assertEqual([c["id_cuti"] for c in riwayat], [id_cuti])
+        # Tanggal yang bentrok ditolak dari sistem mana pun
+        self.assertEqual(self.ajukan_cuti(client="scm", id_pegawai="EMP-011").status_code, 409)
+        halaman = self.c.get("/absensi").get_data(as_text=True)
+        self.assertIn('<span class="chip keuangan">KEUANGAN</span>', halaman)
 
     def test_persetujuan_cuti_di_hrm(self):
         self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-012", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-02").status_code, 201)

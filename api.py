@@ -83,13 +83,13 @@ def ubah_status_tugas(tugas_id):
 
 
 @bp.post("/v1/cuti")
-@auth.wajib_token("scm")
+@auth.wajib_token("scm", "crm", "keuangan")
 def ajukan_cuti():
     return jsonify(pengajuan_cuti.ajukan(_body_json(), g.client_id)), 201
 
 
 @bp.get("/v1/cuti")
-@auth.wajib_token("scm")
+@auth.wajib_token("scm", "crm", "keuangan")
 def riwayat_cuti():
     return jsonify(pengajuan_cuti.riwayat(request.args.get("id_pegawai")))
 

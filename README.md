@@ -97,8 +97,8 @@ python -m unittest -v
 | `GET /v1/tugas/{id}` | CRM, SCM | Status tugas, plus `hasil`, `catatan`, `waktu_selesai` |
 | `PUT /v1/tugas/{id}/status` | Pembuat tugas | Body `{"status": "dikerjakan"}` atau `{"status": "selesai", "hasil": "berhasil/gagal/dibatalkan", "catatan": "..."}`. Status hanya maju, boleh langsung ke selesai. 200 berisi tugas, 404, 409 bila status sama atau mundur (respons memuat `status`). Tugas `dibatalkan` tidak dihitung di KPI |
 | `PUT /v1/penggajian/{id}/status` | Keuangan | Body `{"status": "dibayar", "dibayar_pada": "YYYY-MM-DD"}`. Idempoten |
-| `POST /v1/cuti` | SCM | Body `id_pegawai`, `jenis_cuti` (tahunan/sakit/penting/melahirkan/lainnya), `tanggal_mulai`, `tanggal_selesai`, `alasan`. 201 berstatus `diajukan`; petugas HR menyetujui atau menolak di halaman Absensi & Cuti. 409 bila bertabrakan dengan pengajuan lain |
-| `GET /v1/cuti?id_pegawai=` | SCM | Riwayat cuti pegawai: pengajuan lewat API dan cuti yang dicatat langsung HR |
+| `POST /v1/cuti` | SCM, CRM, Keuangan | Body `id_pegawai`, `jenis_cuti` (tahunan/sakit/penting/melahirkan/lainnya), `tanggal_mulai`, `tanggal_selesai`, `alasan`. 201 berstatus `diajukan`; petugas HR menyetujui atau menolak di halaman Absensi & Cuti. 409 bila bertabrakan dengan pengajuan lain |
+| `GET /v1/cuti?id_pegawai=` | SCM, CRM, Keuangan | Riwayat cuti pegawai: pengajuan lewat API dan cuti yang dicatat langsung HR |
 | `POST /v1/demo/reset` | demo | Hapus transaksi, muat ulang seed |
 
 HRM memanggil Keuangan: `POST /oauth/token`, `POST /v1/penggajian`, `GET /v1/penggajian/{id}/pdf` (tombol Unduh voucher / bukti bayar di halaman Penggajian), `GET /v1/laporan/laba-rugi?periode=`, `GET /v1/health`.

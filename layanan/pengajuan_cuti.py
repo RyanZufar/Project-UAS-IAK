@@ -1,4 +1,4 @@
-"""Pengajuan cuti dari sistem lain (SCM): diajukan lewat API, diputuskan petugas HR di tampilan HRM.
+"""Pengajuan cuti dari sistem lain (SCM, CRM, Keuangan): diajukan lewat API, diputuskan petugas HR di tampilan HRM.
 
 Pengajuan yang disetujui menjadi catatan cuti biasa, sehingga pembagian tugas dan KPI ikut membacanya.
 """
