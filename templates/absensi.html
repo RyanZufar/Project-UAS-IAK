@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
-{% block judul %}Absensi dan Cuti{% endblock %}
+{% from "_ui.html" import ikon, lencana, avatar, kosong %}
+{% block judul %}Absensi &amp; Cuti{% endblock %}
+{% block subjudul %}Persetujuan pengajuan cuti lintas sistem, pencatatan absensi harian, dan pengaturan status cuti karyawan.{% endblock %}
 {% block aksi_kepala %}
-<form class="baris" method="get">
-  <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8"></label>
+<form class="baris periode-form" method="get">
+  <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8" aria-label="Periode absensi"></label>
   <button class="kedua">Tampilkan</button>
 </form>
 {% endblock %}
@@ -11,113 +12,216 @@
 {% set alpa = absensi|selectattr('keterangan', 'equalto', 'alpa')|list|length %}
 {% set izin_sakit = absensi|selectattr('keterangan', 'in', ['izin', 'sakit'])|list|length %}
 {% set sedang_cuti = karyawan|selectattr('status', 'equalto', 'cuti')|list %}
-<div class="statistik">
-  {{ statistik('Catatan absensi ' ~ periode, absensi|length, 'absensi', 'hijau') }}
-  {{ statistik('Alpa', alpa, 'silang', 'merah') }}
-  {{ statistik('Izin dan sakit', izin_sakit, 'peringatan', 'kuning') }}
-  {{ statistik('Sedang cuti', sedang_cuti|length, 'jam', 'ungu', (sedang_cuti|map(attribute='nama')|join(', ')) or 'tidak ada') }}
+{% set aktif_cuti = karyawan|rejectattr('status', 'equalto', 'keluar')|list %}
+{% set menunggu, diputuskan = pengajuan %}
+
+<div class="ringkas-strip">
+  <div class="ringkas-item">
+    <span class="ringkas-label">Catatan absensi {{ periode }}</span>
+    <span class="ringkas-nilai">{{ absensi|length }}</span>
+    <span class="ringkas-catatan">rekaman periode berjalan</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Alpa</span>
+    <span class="ringkas-nilai">{{ alpa }}</span>
+    <span class="ringkas-catatan">memengaruhi potongan KPI</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Izin &amp; sakit</span>
+    <span class="ringkas-nilai">{{ izin_sakit }}</span>
+    <span class="ringkas-catatan">ketidakhadiran tercatat</span>
+  </div>
+  <div class="ringkas-item">
+    <span class="ringkas-label">Sedang cuti</span>
+    <span class="ringkas-nilai">{{ sedang_cuti|length }}</span>
+    <span class="ringkas-catatan" title="{{ (sedang_cuti|map(attribute='nama')|join(', ')) or 'tidak ada' }}">{{ (sedang_cuti|map(attribute='nama')|join(', ')) or 'tidak ada yang cuti' }}</span>
+  </div>
 </div>
 
-{% set menunggu, diputuskan = pengajuan %}
 <div class="kartu rapat" id="pengajuan-cuti">
   <div class="kartu-kepala">
-    <h2 class="judul-kartu">{{ ikon('jam') }} Pengajuan cuti dari sistem lain</h2>
-    {% if menunggu %}<span class="lencana diajukan"><i></i>{{ menunggu|length }} menunggu keputusan</span>{% endif %}
+    <h2 class="judul-kartu">{{ ikon('jam', 15) }} Pengajuan cuti dari sistem lain</h2>
+    <div class="deret-tombol">
+      {% if menunggu %}
+        <span class="lencana diajukan"><i></i>{{ menunggu|length }} menunggu keputusan</span>
+      {% else %}
+        <span class="kode redup">{{ diputuskan|length }} riwayat</span>
+      {% endif %}
+    </div>
   </div>
   {% if menunggu or diputuskan %}
-  <div class="gulir"><table>
-    <thead><tr><th>Pengajuan</th><th>Karyawan</th><th>Jenis dan alasan</th><th>Rentang</th><th>Status</th><th>Keputusan</th></tr></thead>
-    <tbody>
-    {% for p in menunggu %}
-      <tr>
-        <td style="white-space:nowrap"><b>{{ p.id_cuti }}</b><small class="redup kecil" style="display:block">dari {{ p.sumber|upper }}</small></td>
-        <td><div class="orang">{{ avatar(p.nama, True) }}<div><b>{{ p.nama }}</b><small>{{ p.karyawan_id }} · {{ p.divisi_id }}</small></div></div></td>
-        <td>{{ jenis_cuti.get(p.jenis_cuti, p.jenis_cuti) }}{% if p.alasan %}<div class="redup kecil">{{ p.alasan }}</div>{% endif %}</td>
-        <td class="redup" style="white-space:nowrap">{{ p.tanggal_mulai }}<br>→ {{ p.tanggal_selesai }}</td>
-        <td>{{ lencana(p.status) }}</td>
-        <td>
-          <form class="mulai-cuti" method="post" action="{{ url_for('web.setujui_cuti', id_cuti=p.id_cuti) }}">
-            <input name="catatan_hr" placeholder="catatan (opsional)" aria-label="Catatan keputusan">
-            <button class="kecil" formaction="{{ url_for('web.setujui_cuti', id_cuti=p.id_cuti) }}">{{ ikon('centang', 14) }} Setujui</button>
-            <button class="kecil bahaya" formaction="{{ url_for('web.tolak_cuti', id_cuti=p.id_cuti) }}">Tolak</button>
-          </form>
-        </td>
-      </tr>
-    {% endfor %}
-    {% for p in diputuskan %}
-      <tr>
-        <td style="white-space:nowrap"><b>{{ p.id_cuti }}</b><small class="redup kecil" style="display:block">dari {{ p.sumber|upper }}</small></td>
-        <td><div class="orang">{{ avatar(p.nama, True) }}<div><b>{{ p.nama }}</b><small>{{ p.karyawan_id }} · {{ p.divisi_id }}</small></div></div></td>
-        <td>{{ jenis_cuti.get(p.jenis_cuti, p.jenis_cuti) }}{% if p.alasan %}<div class="redup kecil">{{ p.alasan }}</div>{% endif %}</td>
-        <td class="redup" style="white-space:nowrap">{{ p.tanggal_mulai }}<br>→ {{ p.tanggal_selesai }}</td>
-        <td>{{ lencana(p.status) }}</td>
-        <td class="redup kecil">{{ p.diputuskan_pada }}{% if p.catatan_hr %}<div>{{ p.catatan_hr }}</div>{% endif %}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  {% else %}{{ kosong('Belum ada pengajuan') }}{% endif %}
+  <div class="gulir">
+    <table>
+      <thead>
+        <tr>
+          <th>Pengajuan</th>
+          <th>Karyawan</th>
+          <th>Jenis &amp; alasan</th>
+          <th>Rentang</th>
+          <th>Status</th>
+          <th class="aksi-kanan">Keputusan</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in menunggu %}
+        <tr>
+          <td class="nowrap">
+            <b class="kode">{{ p.id_cuti }}</b>
+            <div style="margin-top:3px"><span class="chip {{ p.sumber|lower }}">{{ p.sumber|upper }}</span></div>
+          </td>
+          <td>
+            <div class="orang">
+              {{ avatar(p.nama, True) }}
+              <div>
+                <b>{{ p.nama }}</b>
+                <small><span class="kode">{{ p.karyawan_id }}</span> · {{ p.divisi_id }}</small>
+              </div>
+            </div>
+          </td>
+          <td>
+            <b style="font-weight:600">{{ jenis_cuti.get(p.jenis_cuti, p.jenis_cuti) }}</b>
+            {% if p.alasan %}<div class="redup kecil">{{ p.alasan }}</div>{% endif %}
+          </td>
+          <td class="rentang-tgl">{{ p.tanggal_mulai }}<br>→ {{ p.tanggal_selesai }}</td>
+          <td>{{ lencana(p.status) }}</td>
+          <td class="aksi-kanan">
+            <form class="mulai-cuti" style="justify-content:flex-end" method="post" action="{{ url_for('web.setujui_cuti', id_cuti=p.id_cuti) }}">
+              <input name="catatan_hr" placeholder="catatan (opsional)" aria-label="Catatan keputusan">
+              <button class="kecil" formaction="{{ url_for('web.setujui_cuti', id_cuti=p.id_cuti) }}">{{ ikon('centang', 13) }} Setujui</button>
+              <button class="kecil bahaya" formaction="{{ url_for('web.tolak_cuti', id_cuti=p.id_cuti) }}">Tolak</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      {% for p in diputuskan %}
+        <tr>
+          <td class="nowrap">
+            <b class="kode">{{ p.id_cuti }}</b>
+            <div style="margin-top:3px"><span class="chip {{ p.sumber|lower }}">{{ p.sumber|upper }}</span></div>
+          </td>
+          <td>
+            <div class="orang">
+              {{ avatar(p.nama, True) }}
+              <div>
+                <b>{{ p.nama }}</b>
+                <small><span class="kode">{{ p.karyawan_id }}</span> · {{ p.divisi_id }}</small>
+              </div>
+            </div>
+          </td>
+          <td>
+            <b style="font-weight:600">{{ jenis_cuti.get(p.jenis_cuti, p.jenis_cuti) }}</b>
+            {% if p.alasan %}<div class="redup kecil">{{ p.alasan }}</div>{% endif %}
+          </td>
+          <td class="rentang-tgl">{{ p.tanggal_mulai }}<br>→ {{ p.tanggal_selesai }}</td>
+          <td>{{ lencana(p.status) }}</td>
+          <td class="aksi-kanan redup kecil">
+            <span class="kode">{{ p.diputuskan_pada }}</span>
+            {% if p.catatan_hr %}<div style="margin-top:2px">{{ p.catatan_hr }}</div>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ kosong('Belum ada pengajuan cuti', 'Pengajuan cuti yang dikirim dari modul SCM melalui API akan muncul di sini untuk ditinjau HR.') }}
+  {% endif %}
 </div>
 
 <div class="grid2">
-  <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('absensi') }} Catat absensi</h2>
-    <form class="kisi" method="post" action="{{ url_for('web.catat_absensi') }}" style="margin-top:14px">
-      <label>Karyawan
-        <select name="karyawan_id">{% for k in karyawan if k.status != 'keluar' %}<option value="{{ k.karyawan_id }}">{{ k.karyawan_id }} · {{ k.nama }}</option>{% endfor %}</select>
-      </label>
-      <label>Tanggal <input type="date" name="tanggal" required></label>
-      <label>Keterangan
-        <select name="keterangan"><option>alpa</option><option>izin</option><option>sakit</option><option>hadir</option></select>
-      </label>
-      <div><button>{{ ikon('centang', 16) }} Simpan</button></div>
+  <div class="kartu rapat">
+    <div class="kartu-kepala">
+      <h2 class="judul-kartu">{{ ikon('absensi', 15) }} Catat absensi</h2>
+      <span class="kode redup">harian</span>
+    </div>
+    <form class="kartu-badan" method="post" action="{{ url_for('web.catat_absensi') }}">
+      <div class="form-grid-2">
+        <label style="grid-column:1 / -1">Karyawan
+          <select name="karyawan_id">{% for k in aktif_cuti %}<option value="{{ k.karyawan_id }}">{{ k.karyawan_id }} · {{ k.nama }}</option>{% endfor %}</select>
+        </label>
+        <label>Tanggal <input type="date" name="tanggal" class="input-mono" required></label>
+        <label>Keterangan
+          <select name="keterangan"><option>alpa</option><option>izin</option><option>sakit</option><option>hadir</option></select>
+        </label>
+      </div>
+      <div class="form-kaki">
+        <button>{{ ikon('centang', 15) }} Simpan absensi</button>
+      </div>
     </form>
   </div>
-  <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('jam') }} Catat cuti</h2>
-    <form class="kisi" method="post" action="{{ url_for('web.catat_cuti') }}" style="margin-top:14px">
-      <label>Karyawan
-        <select name="karyawan_id">{% for k in karyawan if k.status != 'keluar' %}<option value="{{ k.karyawan_id }}">{{ k.karyawan_id }} · {{ k.nama }}</option>{% endfor %}</select>
-      </label>
-      <label>Mulai <input type="date" name="tanggal_mulai" required></label>
-      <label>Selesai <input type="date" name="tanggal_selesai" required></label>
-      <label>Keterangan <input name="keterangan" placeholder="opsional"></label>
-      <div><button>{{ ikon('centang', 16) }} Simpan</button></div>
+
+  <div class="kartu rapat">
+    <div class="kartu-kepala">
+      <h2 class="judul-kartu">{{ ikon('jam', 15) }} Catat cuti</h2>
+      <span class="kode redup">rentang tanggal</span>
+    </div>
+    <form class="kartu-badan" method="post" action="{{ url_for('web.catat_cuti') }}">
+      <div class="form-grid-2">
+        <label>Karyawan
+          <select name="karyawan_id">{% for k in aktif_cuti %}<option value="{{ k.karyawan_id }}">{{ k.karyawan_id }} · {{ k.nama }}</option>{% endfor %}</select>
+        </label>
+        <label>Keterangan <input name="keterangan" placeholder="mis. Cuti tahunan (opsional)"></label>
+        <label>Mulai <input type="date" name="tanggal_mulai" class="input-mono" required></label>
+        <label>Selesai <input type="date" name="tanggal_selesai" class="input-mono" required></label>
+      </div>
+      <div class="form-kaki">
+        <button>{{ ikon('centang', 15) }} Simpan cuti</button>
+      </div>
     </form>
   </div>
 </div>
 
 <div class="grid-3-2">
   <div class="kartu rapat">
-    <div class="kartu-kepala"><h2 class="judul-kartu">{{ ikon('karyawan') }} Status karyawan</h2></div>
+    <div class="kartu-kepala">
+      <h2 class="judul-kartu">{{ ikon('karyawan', 15) }} Status karyawan</h2>
+      <span class="kode redup">{{ aktif_cuti|length }} pegawai</span>
+    </div>
     <div class="gulir">
       <table>
-        <thead><tr><th>Karyawan</th><th>Divisi</th><th>Status</th><th>Cuti mulai hari ini, sampai</th></tr></thead>
-        <tbody>
-        {% for k in karyawan if k.status != 'keluar' %}
+        <thead>
           <tr>
-            <td><div class="orang">{{ avatar(k.nama, True) }}<div><b>{{ k.nama }}</b><small>{{ k.karyawan_id }}</small></div></div></td>
+            <th>Karyawan</th>
+            <th>Divisi</th>
+            <th>Status</th>
+            <th class="aksi-kanan">Cuti mulai hari ini, sampai</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for k in aktif_cuti %}
+          <tr>
+            <td>
+              <div class="orang">
+                {{ avatar(k.nama, True) }}
+                <div>
+                  <b>{{ k.nama }}</b>
+                  <small class="kode">{{ k.karyawan_id }}</small>
+                </div>
+              </div>
+            </td>
             <td><span class="chip divisi">{{ k.divisi_id }}</span></td>
             <td>{{ lencana(k.status) }}</td>
-            <td>
-              {% if k.status == 'cuti' %}
-                <form class="sebaris" method="post" action="{{ url_for('web.ganti_status', karyawan_id=k.karyawan_id) }}">
-                  <input type="hidden" name="status" value="aktif">
-                  <button class="kecil">Akhiri cuti</button>
-                </form>
-                {% if cuti_hari_ini.get(k.karyawan_id) %}<div class="redup kecil">tercatat s.d. {{ cuti_hari_ini[k.karyawan_id] }}</div>{% endif %}
-              {% elif cuti_hari_ini.get(k.karyawan_id) %}
-                <form class="sebaris" method="post" action="{{ url_for('web.mulai_cuti', karyawan_id=k.karyawan_id) }}">
-                  <button class="kecil kedua">Mulai cuti</button>
-                </form>
-                <div class="redup kecil">cuti tercatat s.d. {{ cuti_hari_ini[k.karyawan_id] }}</div>
-              {% else %}
-                <form class="mulai-cuti" method="post" action="{{ url_for('web.mulai_cuti', karyawan_id=k.karyawan_id) }}">
-                  <input type="date" name="tanggal_selesai" min="{{ hari_ini }}" required
-                         title="Cuti mulai hari ini sampai tanggal ini" aria-label="Cuti sampai tanggal">
-                  <button class="kecil kedua">Mulai cuti</button>
-                </form>
-              {% endif %}
+            <td class="aksi-kanan">
+              <div class="aksi-status">
+                {% if k.status == 'cuti' %}
+                  <form class="sebaris" method="post" action="{{ url_for('web.ganti_status', karyawan_id=k.karyawan_id) }}">
+                    <input type="hidden" name="status" value="aktif">
+                    <button class="kecil">Akhiri cuti</button>
+                  </form>
+                  {% if cuti_hari_ini.get(k.karyawan_id) %}<span class="redup kecil">tercatat s.d. <span class="kode">{{ cuti_hari_ini[k.karyawan_id] }}</span></span>{% endif %}
+                {% elif cuti_hari_ini.get(k.karyawan_id) %}
+                  <form class="sebaris" method="post" action="{{ url_for('web.mulai_cuti', karyawan_id=k.karyawan_id) }}">
+                    <button class="kecil kedua">Mulai cuti</button>
+                  </form>
+                  <span class="redup kecil">cuti tercatat s.d. <span class="kode">{{ cuti_hari_ini[k.karyawan_id] }}</span></span>
+                {% else %}
+                  <form class="mulai-cuti" method="post" action="{{ url_for('web.mulai_cuti', karyawan_id=k.karyawan_id) }}">
+                    <input type="date" name="tanggal_selesai" min="{{ hari_ini }}" required
+                           title="Cuti mulai hari ini sampai tanggal ini" aria-label="Cuti sampai tanggal">
+                    <button class="kecil kedua">Mulai cuti</button>
+                  </form>
+                {% endif %}
+              </div>
             </td>
           </tr>
         {% endfor %}
@@ -126,24 +230,55 @@
     </div>
   </div>
 
-  <div style="display:flex;flex-direction:column;gap:18px">
+  <div class="tumpuk-kartu">
     <div class="kartu rapat">
-      <div class="kartu-kepala"><h2 class="judul-kartu">{{ ikon('absensi') }} Absensi {{ periode }}</h2></div>
+      <div class="kartu-kepala">
+        <h2 class="judul-kartu">{{ ikon('absensi', 15) }} Absensi {{ periode }}</h2>
+        <span class="kode redup">{{ absensi|length }} baris</span>
+      </div>
       {% if absensi %}
-      <div class="gulir"><table>
-        <thead><tr><th>Tanggal</th><th>Karyawan</th><th>Keterangan</th></tr></thead>
-        <tbody>{% for a in absensi %}<tr><td class="redup">{{ a.tanggal }}</td><td>{{ a.nama }}</td><td>{{ lencana(a.keterangan) }}</td></tr>{% endfor %}</tbody>
-      </table></div>
-      {% else %}{{ kosong('Belum ada catatan') }}{% endif %}
+      <div class="gulir">
+        <table>
+          <thead><tr><th>Tanggal</th><th>Karyawan</th><th class="aksi-kanan">Keterangan</th></tr></thead>
+          <tbody>
+          {% for a in absensi %}
+            <tr>
+              <td class="kode redup">{{ a.tanggal }}</td>
+              <td class="tebal">{{ a.nama }}</td>
+              <td class="aksi-kanan">{{ lencana(a.keterangan) }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ kosong('Belum ada catatan', 'Rekaman absensi pada periode ' ~ periode ~ ' akan tampil di sini.') }}
+      {% endif %}
     </div>
+
     <div class="kartu rapat">
-      <div class="kartu-kepala"><h2 class="judul-kartu">{{ ikon('jam') }} Cuti beririsan {{ periode }}</h2></div>
+      <div class="kartu-kepala">
+        <h2 class="judul-kartu">{{ ikon('jam', 15) }} Cuti beririsan {{ periode }}</h2>
+        <span class="kode redup">{{ cuti|length }} baris</span>
+      </div>
       {% if cuti %}
-      <div class="gulir"><table>
-        <thead><tr><th>Karyawan</th><th>Rentang</th><th>Keterangan</th></tr></thead>
-        <tbody>{% for c in cuti %}<tr><td>{{ c.nama }}</td><td class="redup">{{ c.tanggal_mulai }} → {{ c.tanggal_selesai }}</td><td class="redup">{{ c.keterangan or '' }}</td></tr>{% endfor %}</tbody>
-      </table></div>
-      {% else %}{{ kosong('Tidak ada cuti') }}{% endif %}
+      <div class="gulir">
+        <table>
+          <thead><tr><th>Karyawan</th><th>Rentang</th><th>Keterangan</th></tr></thead>
+          <tbody>
+          {% for c in cuti %}
+            <tr>
+              <td class="tebal">{{ c.nama }}</td>
+              <td class="rentang-tgl">{{ c.tanggal_mulai }} → {{ c.tanggal_selesai }}</td>
+              <td class="redup kecil">{{ c.keterangan or '—' }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ kosong('Tidak ada cuti', 'Belum ada jadwal cuti yang beririsan dengan periode ' ~ periode ~ '.') }}
+      {% endif %}
     </div>
   </div>
 </div>

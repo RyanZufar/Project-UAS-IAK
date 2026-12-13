@@ -202,6 +202,7 @@ a:hover { text-decoration: underline; }
 .ringkas-catatan {
   font-size: 12px; color: var(--redup); margin-top: 2px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 .statistik { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
@@ -332,8 +333,12 @@ form.baris.periode-form input {
 }
 form.kisi { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; align-items: end; }
 form.sebaris { display: inline; }
-form.mulai-cuti { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
-form.mulai-cuti input { padding: 5px 8px; font-size: 13px; border-radius: var(--radius-sm); width: 138px; }
+form.mulai-cuti { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
+form.mulai-cuti input { padding: 5px 8px; font-size: 12.5px; border-radius: var(--radius-sm); width: 136px; }
+form.mulai-cuti input[type="date"] { font-family: var(--font-mono); font-variant-numeric: tabular-nums; width: 142px; }
+.tumpuk-kartu { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rentang-tgl { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--teks-2); white-space: nowrap; line-height: 1.45; }
+.aksi-status { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: var(--teks-2); }
 input, select {
   font: inherit; font-size: 13.5px; padding: 7px 10px;
