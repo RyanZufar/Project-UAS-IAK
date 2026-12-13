@@ -45,9 +45,10 @@
     </div>
   </div>
   {% if x.pelamar %}
+  {% set ada_menunggu = x.pelamar|selectattr('tahap', 'in', ['melamar', 'seleksi', 'wawancara'])|list|length > 0 %}
   <div class="gulir">
     <table>
-      <thead><tr><th>Pelamar</th><th>Kontak</th><th>Tahap</th><th>Keputusan</th></tr></thead>
+      <thead><tr><th>Pelamar</th><th>Kontak</th><th>Tahap</th>{% if ada_menunggu %}<th>Keputusan</th>{% endif %}</tr></thead>
       <tbody>
       {% for p in x.pelamar %}
         <tr>
@@ -57,6 +58,7 @@
           <td>{{ lencana('wawancara', 'interview') if p.tahap == 'wawancara' else lencana('melamar') if p.tahap == 'seleksi' else lencana(p.tahap) }}
             {% if p.karyawan_id %}<div class="redup kecil">menjadi {{ p.karyawan_id }}</div>{% endif %}
             {% if p.catatan %}<div class="redup kecil">{{ p.catatan }}</div>{% endif %}</td>
+          {% if ada_menunggu %}
           <td>
             {% if p.tahap in ('melamar', 'seleksi', 'wawancara') %}
               <div class="deret-tombol">
@@ -76,6 +78,7 @@
               </div>
             {% else %}<span class="redup kecil">—</span>{% endif %}
           </td>
+          {% endif %}
         </tr>
       {% endfor %}
       </tbody>

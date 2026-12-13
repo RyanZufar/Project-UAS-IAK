@@ -428,6 +428,7 @@ class UjiHRM(unittest.TestCase):
                          ("rani@contoh.id", "karir", "melamar", "https://drive.contoh/cv-rani"))
         halaman = self.c.get("/rekrutmen").get_data(as_text=True)
         self.assertIn("Lihat CV", halaman)
+        self.assertIn("<th>Keputusan</th>", halaman)
         self.assertNotIn("Tambah pelamar", halaman)
         # Terima harus lewat interview dulu
         self.form("/pelamar/APL-0001/tahap", aksi="terima")
@@ -449,6 +450,7 @@ class UjiHRM(unittest.TestCase):
         sari = self.query("SELECT tahap, catatan FROM pelamar WHERE pelamar_id = 'APL-0003'")[0]
         self.assertEqual(tuple(sari), ("ditolak", "Kuota terpenuhi"))
         self.assertNotIn("Support Agent", tamu.get("/karir").get_data(as_text=True))
+        self.assertNotIn("<th>Keputusan</th>", self.c.get("/rekrutmen").get_data(as_text=True))  # tidak ada yang menunggu
         self.assertEqual(self.lamar("Dodi", "dodi@contoh.id").status_code, 404)
         # Karyawan baru ikut digaji penuh tapi tidak dinilai di bulan pertama.
         self.semua_skor(1)
