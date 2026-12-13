@@ -11,71 +11,21 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body class="halaman-login">
-  <main class="login-panel">
-    <section class="login-sambutan">
-      <div class="merek">
-        <span class="merek-logo"><img src="{{ url_for('static', filename='logo-h10-dark.svg') }}" alt="HRM Kelompok 10" width="38" height="38"></span>
-        <span><b>HRM</b><small>Platform Streaming Musik</small></span>
-      </div>
-
-      <div class="login-isi">
-        <span class="login-label kode">MODUL HRM · KELOMPOK 10</span>
-        <h1>Kelola karyawan, tugas, kinerja, dan penggajian di satu tempat.</h1>
-        <ul class="login-fitur">
-          <li>
-            <span class="login-fitur-ikon">{{ ikon('tugas', 14) }}</span>
-            <span>Tugas dari CRM dan SCM dibagikan otomatis ke divisi terkait</span>
-          </li>
-          <li>
-            <span class="login-fitur-ikon">{{ ikon('kpi', 14) }}</span>
-            <span>Penilaian KPI menentukan besaran bonus gaji bulanan</span>
-          </li>
-          <li>
-            <span class="login-fitur-ikon">{{ ikon('penggajian', 14) }}</span>
-            <span>Batch penggajian terkirim ke modul Keuangan lewat API</span>
-          </li>
-        </ul>
-      </div>
-
-      <div class="login-bawah">
-        <span class="login-catatan">FP UAS IAK 2026</span>
-        <div class="login-modul">
-          <span class="chip divisi">CRM</span>
-          <span class="chip divisi">SCM</span>
-          <span class="chip divisi">KEU</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="login-form">
-      <div class="login-form-kepala">
-        <h2>Masuk</h2>
-        <p class="redup">Gunakan akun petugas HR untuk mengelola data kepegawaian dan operasional.</p>
-      </div>
-
-      {% with daftar = get_flashed_messages(with_categories=true) %}
-        {% for kategori, pesan in daftar %}
-          <div class="pesan {{ kategori }}" role="alert">
-            {{ ikon('cek' if kategori == 'sukses' else 'peringatan', 16) }}
-            <span>{{ pesan }}</span>
-          </div>
-        {% endfor %}
-      {% endwith %}
-
-      <form method="post" action="{{ url_for('web.login') }}">
-        <input type="hidden" name="next" value="{{ tujuan }}">
-        <label>Username
-          <input name="username" value="{{ username }}" autocomplete="username" placeholder="admin" required autofocus>
-        </label>
-        <label>Password
-          <input name="password" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
-        </label>
-        <button class="penuh">{{ ikon('panah', 15) }} Masuk</button>
-      </form>
-
-      <p class="login-info-api">Endpoint integrasi <span class="kode">/v1/...</span> diautentikasi terpisah melalui token OAuth Bearer.</p>
-    </section>
+<body class="absen">
+  <main class="absen-kartu kartu">
+    <div class="absen-merek"><span class="merek-logo"><img src="{{ url_for('static', filename='logo-h10.svg') }}" alt="" width="30" height="30"></span><b>HRM</b></div>
+    <h1>Masuk</h1>
+    {% with daftar = get_flashed_messages(with_categories=true) %}
+      {% for kategori, pesan in daftar %}
+        <div class="pesan {{ kategori }}" role="alert">{{ ikon('cek' if kategori == 'sukses' else 'peringatan', 16) }}<span>{{ pesan }}</span></div>
+      {% endfor %}
+    {% endwith %}
+    <form method="post" action="{{ url_for('web.login') }}" class="tumpuk">
+      <input type="hidden" name="next" value="{{ tujuan }}">
+      <label>Username <input name="username" value="{{ username }}" autocomplete="username" required autofocus></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="penuh">Masuk</button>
+    </form>
   </main>
 </body>
 </html>

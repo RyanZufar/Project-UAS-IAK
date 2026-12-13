@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, kosong, pilih_jabatan %}
 {% block judul %}Rekrutmen{% endblock %}
-{% block subjudul %}Buka lowongan, tinjau lamaran yang masuk dari halaman Karir, lalu putuskan Interview, Terima, atau Tolak.{% endblock %}
 {% block aksi_kepala %}
 <a class="tombol kedua" href="{{ url_for('karir.daftar') }}" target="_blank" rel="noopener">{{ ikon('panah', 15) }} Buka halaman Karir</a>
 {% endblock %}

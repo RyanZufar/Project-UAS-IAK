@@ -25,13 +25,6 @@
   </div>
 
   <form class="kartu-badan" method="post" action="{{ url_for('web.ubah_karyawan', karyawan_id=k.karyawan_id) }}">
-    {% if k.status == 'keluar' %}
-    <div class="peringatan-kunci">
-      {{ ikon('peringatan', 15) }}
-      <span>Status <b>keluar</b> bersifat final dan tidak dapat diubah kembali{% if k.tanggal_keluar %} (sejak <span class="kode">{{ k.tanggal_keluar }}</span>){% endif %}.</span>
-    </div>
-    {% endif %}
-
     <div class="form-seksi-judul">Identitas &amp; penempatan</div>
     <div class="form-grid-4">
       <label>Nama lengkap <input name="nama" value="{{ k.nama }}" required></label>

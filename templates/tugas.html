@@ -1,14 +1,12 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, kosong %}
 {% block judul %}Tugas{% endblock %}
-{% block subjudul %}Penugasan lintas sistem dari CRM dan SCM yang dibagikan otomatis ke karyawan aktif pada divisi tujuan.{% endblock %}
 {% block isi %}
 {% set baru = tugas|selectattr('status', 'equalto', 'baru')|list|length %}
 {% set dikerjakan = tugas|selectattr('status', 'equalto', 'dikerjakan')|list|length %}
 {% set selesai = tugas|selectattr('status', 'equalto', 'selesai')|list|length %}
 {% set dari_crm = tugas|selectattr('dari', 'equalto', 'crm')|list|length %}
 {% set dari_scm = tugas|length - dari_crm %}
-{% set dibatalkan = tugas|selectattr('hasil', 'equalto', 'dibatalkan')|list|length %}
 
 <div class="ringkas-strip">
   <div class="ringkas-item">
@@ -19,17 +17,14 @@
   <div class="ringkas-item">
     <span class="ringkas-label">Baru</span>
     <span class="ringkas-nilai">{{ baru }}</span>
-    <span class="ringkas-catatan">menunggu mulai dikerjakan</span>
   </div>
   <div class="ringkas-item">
     <span class="ringkas-label">Dikerjakan</span>
     <span class="ringkas-nilai">{{ dikerjakan }}</span>
-    <span class="ringkas-catatan">sedang dalam progres</span>
   </div>
   <div class="ringkas-item">
     <span class="ringkas-label">Selesai</span>
     <span class="ringkas-nilai">{{ selesai }}</span>
-    <span class="ringkas-catatan">{{ dibatalkan ~ ' dibatalkan' if dibatalkan else 'selesai tuntas' }}</span>
   </div>
 </div>
 
@@ -109,7 +104,7 @@
     </table>
   </div>
   {% else %}
-    {{ kosong('Belum ada tugas masuk', 'Tugas yang dikirim dari modul CRM atau SCM melalui POST /v1/tugas akan muncul otomatis di sini.') }}
+    {{ kosong('Belum ada tugas masuk') }}
   {% endif %}
 </div>
 {% endblock %}

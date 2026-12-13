@@ -1,10 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, kosong, pilih_jabatan %}
 {% block judul %}Karyawan &amp; Divisi{% endblock %}
-{% block subjudul %}Direktori pegawai aktif, filter per divisi, struktur kompensasi dasar, dan penambahan karyawan baru.{% endblock %}
-{% block aksi_kepala %}
-<a class="tombol" href="#tambah-karyawan">{{ ikon('tambah_orang', 15) }} Tambah karyawan</a>
-{% endblock %}
 {% block isi %}
 {% set aktif = karyawan|selectattr('status', 'equalto', 'aktif')|list|length %}
 {% set cuti = karyawan|selectattr('status', 'equalto', 'cuti')|list|length %}
@@ -20,17 +16,14 @@
   <div class="ringkas-item">
     <span class="ringkas-label">Aktif</span>
     <span class="ringkas-nilai">{{ aktif }}</span>
-    <span class="ringkas-catatan">tersedia untuk penugasan</span>
   </div>
   <div class="ringkas-item">
     <span class="ringkas-label">Cuti</span>
     <span class="ringkas-nilai">{{ cuti }}</span>
-    <span class="ringkas-catatan">tidak menerima tugas baru</span>
   </div>
   <div class="ringkas-item">
     <span class="ringkas-label">Keluar</span>
     <span class="ringkas-nilai">{{ keluar }}</span>
-    <span class="ringkas-catatan">status nonaktif final</span>
   </div>
 </div>
 
@@ -95,23 +88,22 @@
     </table>
   </div>
   {% else %}
-    {{ kosong('Belum ada karyawan di divisi ini', 'Pilih divisi lain di tab filter atau tambahkan karyawan baru di bawah.') }}
+    {{ kosong('Belum ada karyawan di divisi ini') }}
   {% endif %}
 </div>
 
 <div class="kartu rapat" id="tambah-karyawan">
   <div class="kartu-kepala">
     <h2 class="judul-kartu">{{ ikon('tambah_orang', 15) }} Tambah karyawan</h2>
-    <span class="redup kecil">Karyawan baru langsung berstatus aktif</span>
   </div>
   <form class="kartu-badan" method="post" action="{{ url_for('web.tambah_karyawan') }}">
     <div class="form-grid-4">
-      <label>Nama lengkap <input name="nama" placeholder="mis. Andi Pratama" required></label>
+      <label>Nama lengkap <input name="nama" required></label>
       <label>Divisi
         <select name="divisi_id" required>{% for d in divisi %}<option value="{{ d.divisi_id }}">{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
       </label>
       <label>Jabatan {{ pilih_jabatan(jabatan) }}</label>
-      <label>Email <input name="email" type="email" placeholder="nama@perusahaan.id" required></label>
+      <label>Email <input name="email" type="email" required></label>
     </div>
     <div class="form-grid-3">
       <label>Tanggal masuk <input name="tanggal_masuk" class="input-mono" type="date" required></label>

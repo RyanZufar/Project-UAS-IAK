@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, kosong %}
 {% block judul %}Penggajian{% endblock %}
-{% block subjudul %}Perhitungan slip gaji bulanan, bonus KPI, dan pengiriman batch ke modul Keuangan.{% endblock %}
 {% block aksi_kepala %}
 <form class="baris periode-form" method="get">
   <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8" aria-label="Periode penggajian"></label>
@@ -43,14 +42,12 @@
   <div class="ringkas-item">
     <span class="ringkas-label">Total bonus KPI</span>
     <span class="ringkas-nilai">{{ (data.detail|sum(attribute='bonus_kpi') if data else None)|rupiah }}</span>
-    <span class="ringkas-catatan">periode {{ periode }}</span>
   </div>
   <div class="ringkas-item">
     <span class="ringkas-label">Status bisnis</span>
     <span class="ringkas-nilai status-wrap">
       {% if p %}{{ lencana(p.status) }}{% else %}{{ lencana('tidak_dinilai', 'belum dihitung') }}{% endif %}
     </span>
-    <span class="ringkas-catatan">{{ p.dibayar_pada if dibayar else 'menunggu pembayaran' if p else 'belum ada batch' }}</span>
   </div>
   <div class="ringkas-item">
     <span class="ringkas-label">Status pengiriman</span>
@@ -68,7 +65,7 @@
 <div class="bilah-aksi">
   <div class="deret-tombol">
     <form class="sebaris" method="post" action="{{ url_for('web.hitung_gaji', periode=periode) }}">
-      <button class="{{ 'kedua' if st == 'belum_dikirim' else '' }}" {{ 'disabled' if st in ('terkirim', 'gagal') }}>{{ ikon('petir', 15) }} Hitung gaji</button>
+      <button class="{{ 'kedua' if st == 'belum_dikirim' else '' }}" {{ 'disabled' if st in ('terkirim', 'gagal') }}>Hitung gaji</button>
     </form>
     <form class="sebaris" method="post" action="{{ url_for('web.kirim_gaji', periode=periode) }}">
       <button class="{{ '' if st == 'belum_dikirim' else 'kedua' }}" {{ 'disabled' if st != 'belum_dikirim' }}>{{ ikon('kirim', 15) }} Kirim ke Keuangan</button>
@@ -133,6 +130,6 @@
   </div>
 </div>
 {% else %}
-<div class="kartu">{{ kosong('Gaji periode ' ~ periode ~ ' belum dihitung', 'Hitung KPI terlebih dahulu di halaman KPI, lalu klik Hitung gaji untuk membentuk rincian periode ini.') }}</div>
+<div class="kartu">{{ kosong('Gaji periode ' ~ periode ~ ' belum dihitung') }}</div>
 {% endif %}
 {% endblock %}

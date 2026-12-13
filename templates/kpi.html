@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, kosong %}
 {% block judul %}Penilaian Kinerja (KPI){% endblock %}
-{% block subjudul %}Input skor atasan, hitung nilai kinerja bulanan berbasis tugas dan kehadiran, lalu gunakan hasilnya untuk bonus penggajian.{% endblock %}
 {% block aksi_kepala %}
 <form class="baris periode-form" method="get">
   <label>Periode <input name="periode" value="{{ periode }}" pattern="\d{4}-\d{2}" size="8" aria-label="Periode KPI"></label>
@@ -43,7 +42,6 @@
   <div class="ringkas-item">
     <span class="ringkas-label">Rata-rata nilai</span>
     <span class="ringkas-nilai">{{ ('%.2f'|format((dinilai|sum(attribute='nilai_akhir')) / (dinilai|length)))|replace('.', ',') if dinilai else '-' }}</span>
-    <span class="ringkas-catatan">skala 0–100</span>
   </div>
   <div class="ringkas-item">
     <span class="ringkas-label">Sangat baik</span>
@@ -53,7 +51,6 @@
   <div class="ringkas-item">
     <span class="ringkas-label">Total bonus</span>
     <span class="ringkas-nilai">{{ (hasil.baris|sum(attribute='bonus'))|rupiah }}</span>
-    <span class="ringkas-catatan">periode {{ periode }}</span>
   </div>
 </div>
 
@@ -62,12 +59,12 @@
   <form method="post" action="{{ url_for('web.simpan_nilai_atasan', periode=periode) }}">
     <div class="kartu-kepala">
       <div class="deret-tombol">
-        <h2 class="judul-kartu">{{ ikon('bintang', 15) }} Nilai atasan</h2>
+        <h2 class="judul-kartu">Nilai atasan</h2>
         <span class="kode redup">{{ tersimpan }}/{{ nilai|length }} tersimpan</span>
       </div>
       <div class="deret-tombol">
         <button class="kecil kedua" {{ 'disabled' if hasil.terkunci }}>{{ ikon('centang', 14) }} Simpan nilai</button>
-        <button class="kecil" form="form-hitung-kpi" {{ 'disabled' if hasil.terkunci }}>{{ ikon('petir', 14) }} Hitung KPI {{ periode }}</button>
+        <button class="kecil" form="form-hitung-kpi" {{ 'disabled' if hasil.terkunci }}>Hitung KPI {{ periode }}</button>
       </div>
     </div>
     <div class="gulir gulir-tinggi">

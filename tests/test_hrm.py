@@ -787,7 +787,7 @@ class UjiHRM(unittest.TestCase):
         # Tanggal yang bentrok ditolak dari sistem mana pun
         self.assertEqual(self.ajukan_cuti(client="scm", id_pegawai="EMP-011").status_code, 409)
         halaman = self.c.get("/absensi").get_data(as_text=True)
-        self.assertIn("dari KEUANGAN", halaman)
+        self.assertIn('<span class="chip keuangan">KEUANGAN</span>', halaman)
 
     def test_persetujuan_cuti_di_hrm(self):
         self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-012", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-02").status_code, 201)
