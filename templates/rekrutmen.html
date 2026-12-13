@@ -1,20 +1,10 @@
 {% extends "base.html" %}
-{% from "_ui.html" import ikon, lencana, avatar, statistik, kosong, pilih_jabatan %}
+{% from "_ui.html" import ikon, lencana, avatar, kosong, pilih_jabatan %}
 {% block judul %}Rekrutmen{% endblock %}
 {% block aksi_kepala %}
 <a class="tombol kedua" href="{{ url_for('karir.daftar') }}" target="_blank" rel="noopener">{{ ikon('panah', 16) }} Buka halaman Karir</a>
 {% endblock %}
 {% block isi %}
-{% set semua = [] %}{% for x in lowongan %}{% set _ = semua.extend(x.pelamar) %}{% endfor %}
-{% set buka = lowongan|selectattr('l.status', 'equalto', 'buka')|list %}
-{% set menunggu = semua|selectattr('tahap', 'in', ['melamar', 'seleksi', 'wawancara'])|list|length %}
-<div class="statistik">
-  {{ statistik('Lowongan buka', buka|length, 'rekrutmen', 'hijau', (lowongan|length) ~ ' lowongan total') }}
-  {{ statistik('Pelamar', semua|length, 'karyawan', 'biru', menunggu ~ ' menunggu keputusan') }}
-  {{ statistik('Diterima', semua|selectattr('tahap', 'equalto', 'diterima')|list|length, 'cek', 'ungu', 'langsung menjadi karyawan') }}
-  {{ statistik('Ditolak', semua|selectattr('tahap', 'equalto', 'ditolak')|list|length, 'silang', 'merah') }}
-</div>
-
 <div class="kartu">
   <h2 class="judul-kartu">{{ ikon('tambah') }} Buat lowongan</h2>
   <form class="kisi" method="post" action="{{ url_for('web.buat_lowongan') }}" style="margin-top:14px" id="form-lowongan">
