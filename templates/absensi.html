@@ -170,10 +170,10 @@
     <div class="gulir"><table>
       <thead><tr><th>Karyawan</th><th>Jenis</th><th>Tanggal</th><th>Alasan</th><th></th></tr></thead>
       <tbody>{% for c in cuti %}<tr>
-        <td>{{ c.nama }}<div class="redup kecil">{{ 'pengajuan ' ~ c.id_pengajuan ~ ' (SCM)' if c.id_pengajuan else 'data awal' if c.sumber == 'seed' else 'dicatat HR' }}</div></td>
+        <td>{{ c.nama }}{% if c.sumber != 'seed' %}<div class="redup kecil">{{ 'pengajuan ' ~ c.id_pengajuan ~ ' (SCM)' if c.id_pengajuan else 'dicatat HR' }}</div>{% endif %}</td>
         <td>{{ lencana(c.jenis or 'cuti') }}</td>
         <td class="redup kode" style="white-space:nowrap">{{ c.tanggal_mulai }}{% if c.tanggal_selesai != c.tanggal_mulai %}<br>→ {{ c.tanggal_selesai }}{% endif %}</td>
-        <td class="redup kecil">{{ c.keterangan or '' }}</td>
+        <td class="redup kecil">{{ '' if c.sumber == 'seed' else c.keterangan or '' }}</td>
         <td style="text-align:right">
           {% if c.sumber not in ('seed', 'pengajuan') and not c.id_pengajuan %}
           <form class="sebaris" method="post" action="{{ url_for('web.hapus_cuti', cuti_id=c.cuti_id) }}"
