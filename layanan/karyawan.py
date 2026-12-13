@@ -232,7 +232,8 @@ def mulai_cuti(karyawan_id, form):
             selesai = tanggal.isoformat()
             if selesai < hari:
                 raise GagalLayanan("Tanggal selesai cuti tidak boleh sebelum hari ini")
-            conn.execute("INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan) VALUES (?, ?, ?, ?)",
+            conn.execute("""INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan, sumber, jenis)
+                            VALUES (?, ?, ?, ?, 'hr', 'cuti')""",
                          (karyawan_id, hari, selesai, (form.get("keterangan") or "").strip() or None))
         conn.execute("UPDATE karyawan SET status = 'cuti' WHERE karyawan_id = ?", (karyawan_id,))
     return k["nama"], hari, selesai
@@ -247,29 +248,67 @@ def cuti_hari_ini():
     return {r["karyawan_id"]: r["selesai"] for r in rows}
 
 
+JENIS_TIDAK_MASUK = ("sakit", "izin", "cuti")
+
+
 def catat_cuti(form):
+    """Catat izin, sakit, atau cuti oleh HR (satu form). Selama rentangnya berjalan status karyawan cuti
+    (tidak masuk kerja) dan setelah tanggal selesai otomatis aktif kembali. Boleh untuk tanggal lalu
+    (mis. surat dokter menyusul) maupun ke depan. Alasan wajib untuk izin dan sakit."""
     conn = get_db()
     kid = (form.get("karyawan_id") or "").strip()
+    jenis = (form.get("jenis") or "cuti").strip()
     mulai = waktu.tanggal_valid((form.get("tanggal_mulai") or "").strip())
-    selesai = waktu.tanggal_valid((form.get("tanggal_selesai") or "").strip())
+    selesai = waktu.tanggal_valid((form.get("tanggal_selesai") or "").strip()) or mulai
+    alasan = (form.get("alasan") or form.get("keterangan") or "").strip()
     k = ambil_karyawan(conn, kid)
     if k["status"] == "keluar":
         raise GagalLayanan(f"{k['nama']} sudah keluar")
-    if not mulai or not selesai:
-        raise GagalLayanan("Tanggal mulai dan selesai cuti harus berformat YYYY-MM-DD")
+    if jenis not in JENIS_TIDAK_MASUK:
+        raise GagalLayanan("Jenis harus sakit, izin, atau cuti")
+    if not mulai:
+        raise GagalLayanan("Tanggal mulai harus berformat YYYY-MM-DD")
     if selesai < mulai:
-        raise GagalLayanan("Tanggal selesai cuti tidak boleh mendahului tanggal mulai")
+        raise GagalLayanan("Tanggal selesai tidak boleh mendahului tanggal mulai")
+    if jenis != "cuti" and not alasan:
+        raise GagalLayanan(f"Alasan {jenis} wajib diisi")
     with transaksi(conn):
-        conn.execute("INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan) VALUES (?, ?, ?, ?)",
-                     (kid, mulai.isoformat(), selesai.isoformat(), (form.get("keterangan") or "").strip() or None))
-    return k["nama"]
+        bentrok = conn.execute(
+            """SELECT jenis, tanggal_mulai, tanggal_selesai FROM cuti WHERE karyawan_id = ?
+                AND tanggal_mulai <= ? AND tanggal_selesai >= ? LIMIT 1""",
+            (kid, selesai.isoformat(), mulai.isoformat())).fetchone()
+        if bentrok:
+            raise GagalLayanan(f"{k['nama']} sudah tercatat {bentrok['jenis'] or 'cuti'} {bentrok['tanggal_mulai']} "
+                               f"sampai {bentrok['tanggal_selesai']}")
+        conn.execute("""INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan, sumber, jenis)
+                        VALUES (?, ?, ?, ?, 'hr', ?)""", (kid, mulai.isoformat(), selesai.isoformat(), alasan or None, jenis))
+    return k["nama"], jenis, mulai.isoformat(), selesai.isoformat()
+
+
+def hapus_cuti(cuti_id):
+    """Menghapus catatan izin/sakit/cuti yang dibuat HR (salah input). Catatan dari pengajuan SCM dan dari
+    data awal tidak dihapus di sini. Bila tidak ada lagi catatan yang mencakup hari ini, status kembali aktif."""
+    conn = get_db()
+    hari = waktu.hari_ini().isoformat()
+    with transaksi(conn):
+        c = conn.execute("SELECT c.*, k.nama, k.status FROM cuti c JOIN karyawan k USING (karyawan_id) WHERE c.cuti_id = ?",
+                         (cuti_id,)).fetchone()
+        if not c:
+            raise GagalLayanan("Catatan tidak ditemukan", 404)
+        if c["sumber"] in ("seed", "pengajuan"):
+            raise GagalLayanan("Catatan dari data awal atau dari pengajuan SCM tidak bisa dihapus di sini")
+        conn.execute("DELETE FROM cuti WHERE cuti_id = ?", (cuti_id,))
+        if c["status"] == "cuti" and not cuti_berjalan(conn, c["karyawan_id"], hari):
+            conn.execute("UPDATE karyawan SET status = 'aktif' WHERE karyawan_id = ?", (c["karyawan_id"],))
+    return c["nama"], c["jenis"] or "cuti", c["tanggal_mulai"], c["tanggal_selesai"]
 
 
 def daftar_cuti(periode):
     awal, akhir = waktu.batas_periode(periode)
     return get_db().execute(
-        """SELECT c.*, k.nama FROM cuti c JOIN karyawan k USING (karyawan_id)
-           WHERE c.tanggal_selesai >= ? AND c.tanggal_mulai <= ? ORDER BY c.tanggal_mulai DESC""",
+        """SELECT c.*, k.nama, p.id_cuti AS id_pengajuan FROM cuti c JOIN karyawan k USING (karyawan_id)
+             LEFT JOIN pengajuan_cuti p ON p.cuti_id = c.cuti_id
+           WHERE c.tanggal_selesai >= ? AND c.tanggal_mulai <= ? ORDER BY c.tanggal_mulai DESC, c.cuti_id DESC""",
         (awal.isoformat(), akhir.isoformat())).fetchall()
 
 

@@ -10,6 +10,10 @@ from layanan.karyawan import ambil_karyawan, cuti_berjalan
 JENIS_CUTI = {"tahunan": "Cuti tahunan", "sakit": "Sakit", "penting": "Keperluan penting",
               "melahirkan": "Melahirkan", "lainnya": "Lainnya"}
 STATUS_AKTIF = ("diajukan", "disetujui")
+# Jenis pengajuan SCM -> jenis catatan di HRM (izin / sakit / cuti). Jenis lain dicatat sebagai cuti.
+JENIS_KE_HRM = {"sakit": "sakit", "penting": "izin"}
+# Kebalikannya untuk riwayat GET /v1/cuti atas catatan yang dibuat HR langsung.
+JENIS_KE_SCM = {"sakit": "sakit", "izin": "penting", "cuti": "lainnya"}
 
 
 def _baris_publik(r):
@@ -81,7 +85,8 @@ def riwayat(id_pegawai):
             """SELECT * FROM cuti c WHERE karyawan_id = ? AND NOT EXISTS
                    (SELECT 1 FROM pengajuan_cuti p WHERE p.cuti_id = c.cuti_id) ORDER BY tanggal_mulai DESC""",
             (k["karyawan_id"],)):
-        daftar.append({"id_cuti": f"HRM-{r['cuti_id']}", "id_pegawai": k["karyawan_id"], "jenis_cuti": "lainnya",
+        daftar.append({"id_cuti": f"HRM-{r['cuti_id']}", "id_pegawai": k["karyawan_id"],
+                       "jenis_cuti": JENIS_KE_SCM.get(r["jenis"] or "cuti", "lainnya"),
                        "tanggal_mulai": r["tanggal_mulai"], "tanggal_selesai": r["tanggal_selesai"],
                        "alasan": r["keterangan"], "status": "disetujui", "sumber": "hrm", "catatan_hr": "Dicatat langsung oleh HR",
                        "diajukan_pada": None, "diputuskan_pada": None})
@@ -116,8 +121,10 @@ def setujui(id_cuti, form):
             raise GagalLayanan(f"{p['nama']} sudah tercatat cuti {tercatat['tanggal_mulai']} sampai "
                                f"{tercatat['tanggal_selesai']}; tolak pengajuan ini atau ubah catatan cutinya")
         keterangan = f"{JENIS_CUTI[p['jenis_cuti']]} ({id_cuti})" + (f": {p['alasan']}" if p["alasan"] else "")
-        cur = conn.execute("INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan) VALUES (?, ?, ?, ?)",
-                           (p["karyawan_id"], p["tanggal_mulai"], p["tanggal_selesai"], keterangan))
+        cur = conn.execute("""INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan, sumber, jenis)
+                              VALUES (?, ?, ?, ?, 'pengajuan', ?)""",
+                           (p["karyawan_id"], p["tanggal_mulai"], p["tanggal_selesai"], keterangan,
+                            JENIS_KE_HRM.get(p["jenis_cuti"], "cuti")))
         conn.execute("""UPDATE pengajuan_cuti SET status = 'disetujui', diputuskan_pada = ?, catatan_hr = ?, cuti_id = ?
                         WHERE id_cuti = ?""",
                      (waktu.sekarang(), (form.get("catatan_hr") or "").strip() or None, cur.lastrowid, id_cuti))

@@ -268,13 +268,18 @@ def _tambah_kolom_baru(conn):
     for tabel, kolom in (("lowongan", ("gaji_pokok INTEGER", "deskripsi TEXT")),
                          ("pelamar", ("link_cv TEXT", "sumber TEXT", "catatan TEXT")),
                          ("absensi", ("alasan TEXT", "dicatat_pada TEXT")),
-                         ("cuti", ("sumber TEXT",))):
+                         ("cuti", ("sumber TEXT", "jenis TEXT"))):
         ada = {r["name"] for r in conn.execute(f"PRAGMA table_info({tabel})")}
         for k in kolom:
             if k.split()[0] not in ada:
                 conn.execute(f"ALTER TABLE {tabel} ADD COLUMN {k}")
     # Cuti dari data awal tidak berakhir otomatis (lihat akhiri_cuti_otomatis).
     conn.execute("UPDATE cuti SET sumber = 'seed' WHERE sumber IS NULL AND keterangan = 'Cuti (dari data awal)'")
+    # Jenis catatan cuti (izin / sakit / cuti). Data lama: ikuti jenis pengajuan SCM bila ada, selain itu cuti.
+    conn.execute("""UPDATE cuti SET jenis = COALESCE(
+                        (SELECT CASE p.jenis_cuti WHEN 'sakit' THEN 'sakit' WHEN 'penting' THEN 'izin' ELSE 'cuti' END
+                           FROM pengajuan_cuti p WHERE p.cuti_id = cuti.cuti_id), 'cuti')
+                     WHERE jenis IS NULL""")
 
 
 def muat_seed(conn):
@@ -296,7 +301,7 @@ def muat_seed(conn):
     for k in seed["karyawan"]:
         if k["status"] == "cuti":
             conn.execute(
-                "INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan, sumber) VALUES (?, ?, ?, ?, 'seed')",
+                "INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan, sumber, jenis) VALUES (?, ?, ?, ?, 'seed', 'cuti')",
                 (k["karyawan_id"], awal.isoformat(), akhir.isoformat(), "Cuti (dari data awal)"))
 
 

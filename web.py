@@ -203,25 +203,11 @@ def absensi():
     if not _periode_ok(periode):
         return redirect(url_for("web.absensi"))
     return render_template("absensi.html", periode=periode, karyawan=svc_karyawan.daftar_karyawan(),
-                           izin_sakit=svc_presensi.daftar_izin_sakit(periode), cuti=svc_karyawan.daftar_cuti(periode),
+                           cuti=svc_karyawan.daftar_cuti(periode),
                            rekap=svc_presensi.rekap(periode), hadir_hari_ini=svc_presensi.kehadiran_hari_ini(),
                            atur=svc_presensi.pengaturan(), presensi_mulai=svc_presensi.presensi_mulai().isoformat(),
                            cuti_hari_ini=svc_karyawan.cuti_hari_ini(), hari_ini=hari_ini().isoformat(),
                            pengajuan=svc_pengajuan.daftar_pengajuan(), jenis_cuti=svc_pengajuan.JENIS_CUTI)
-
-
-@bp.post("/absensi")
-def catat_izin_sakit():
-    _jalankan(lambda: svc_presensi.catat_izin_sakit(request.form),
-              lambda h: f"{h[1].capitalize()} {h[0]} dicatat untuk {h[2]} hari kerja")
-    periode = (request.form.get("tanggal_mulai") or "")[:7]
-    return redirect(url_for("web.absensi", periode=periode if periode_valid(periode) else None))
-
-
-@bp.post("/absensi/<int:absensi_id>/hapus")
-def hapus_izin_sakit(absensi_id):
-    _jalankan(lambda: svc_presensi.hapus_izin_sakit(absensi_id), lambda h: f"Catatan {h[1]} {h[0]} tanggal {h[2]} dihapus")
-    return redirect(url_for("web.absensi", periode=request.form.get("periode") or None))
 
 
 @bp.post("/absensi/isi-contoh")
@@ -233,8 +219,16 @@ def isi_contoh_presensi():
 
 @bp.post("/cuti")
 def catat_cuti():
-    _jalankan(lambda: svc_karyawan.catat_cuti(request.form), lambda nama: f"Cuti {nama} dicatat")
-    return redirect(url_for("web.absensi"))
+    _jalankan(lambda: svc_karyawan.catat_cuti(request.form),
+              lambda h: f"{h[1].capitalize()} {h[0]} dicatat {h[2]}" + (f" sampai {h[3]}" if h[3] != h[2] else ""))
+    periode = (request.form.get("tanggal_mulai") or "")[:7]
+    return redirect(url_for("web.absensi", periode=periode if periode_valid(periode) else None))
+
+
+@bp.post("/cuti/<int:cuti_id>/hapus")
+def hapus_cuti(cuti_id):
+    _jalankan(lambda: svc_karyawan.hapus_cuti(cuti_id), lambda h: f"Catatan {h[1]} {h[0]} ({h[2]} sampai {h[3]}) dihapus")
+    return redirect(url_for("web.absensi", periode=request.form.get("periode") or None))
 
 
 @bp.post("/pengajuan-cuti/<id_cuti>/setujui")

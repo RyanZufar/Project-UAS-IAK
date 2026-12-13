@@ -2,13 +2,13 @@
 
 Pembagian peran:
   - karyawan hanya check-in dan check-out (Portal Absen /absen);
-  - HR hanya mencatat izin dan sakit (dengan alasan);
+  - HR hanya mencatat izin, sakit, dan cuti (satu form, tersimpan di tabel cuti dengan jenisnya);
   - sistem menentukan hadir, terlambat, dan alpa.
 
 Status setiap hari ditentukan dengan urutan berikut (aturan pertama yang cocok dipakai):
   1. Sabtu/Minggu -> libur; sebelum tanggal masuk atau sesudah tanggal keluar -> di luar masa kerja
-  2. ada catatan cuti -> cuti (cuti hasil pengajuan berjenis sakit/izin -> sakit/izin)
-  3. ada catatan izin/sakit dari HR -> izin / sakit
+  2. ada catatan izin / sakit / cuti (dari HR atau pengajuan SCM) -> sesuai jenisnya
+  3. (data lama) catatan izin/sakit per hari di tabel absensi -> izin / sakit
   4. check-in sampai jam batas masuk (09:00) -> hadir
   5. check-in sesudah jam batas masuk -> terlambat
   6. hari sudah lewat, atau hari ini sudah lewat jam tutup (12:00), tanpa check-in -> alpa
@@ -25,10 +25,8 @@ from db import cfg, get_db, transaksi
 from layanan import GagalLayanan
 from layanan.karyawan import ambil_karyawan
 
-JENIS_HR = ("izin", "sakit")
 KOLOM_REKAP = ("hadir", "terlambat", "alpa", "izin", "sakit", "cuti")
 _BAWAAN = {"jam_buka_absen": "06:00", "jam_batas_masuk": "09:00", "jam_tutup_absen": "12:00", "presensi_mulai": None}
-BATAS_RENTANG = 31
 
 
 def pengaturan():
@@ -65,9 +63,8 @@ def status_harian(conn, k, awal, akhir):
     presensi = {r["tanggal"]: r for r in conn.execute(
         "SELECT * FROM presensi WHERE karyawan_id = ? AND tanggal BETWEEN ? AND ?", rentang)}
     cuti = conn.execute(
-        """SELECT c.tanggal_mulai, c.tanggal_selesai, p.jenis_cuti FROM cuti c
-             LEFT JOIN pengajuan_cuti p ON p.cuti_id = c.cuti_id
-            WHERE c.karyawan_id = ? AND c.tanggal_selesai >= ? AND c.tanggal_mulai <= ?""", rentang).fetchall()
+        """SELECT tanggal_mulai, tanggal_selesai, COALESCE(jenis, 'cuti') AS jenis, keterangan FROM cuti
+            WHERE karyawan_id = ? AND tanggal_selesai >= ? AND tanggal_mulai <= ?""", rentang).fetchall()
 
     hasil, d = [], awal
     while d <= akhir:
@@ -81,7 +78,7 @@ def status_harian(conn, k, awal, akhir):
         elif d < masuk or (keluar and d > keluar):
             b["status"] = "di_luar"
         elif c:
-            b["status"] = c["jenis_cuti"] if c["jenis_cuti"] in JENIS_HR else "cuti"
+            b.update(status=c["jenis"], catatan=c["keterangan"])
         elif t in catatan:
             b.update(status=catatan[t]["keterangan"], catatan=catatan[t]["alasan"])
         elif p:
@@ -174,61 +171,6 @@ def check_out(karyawan_id):
             raise GagalLayanan(f"Kamu sudah check-out jam {p['jam_pulang']}")
         conn.execute("UPDATE presensi SET jam_pulang = ? WHERE karyawan_id = ? AND tanggal = ?", (jam, karyawan_id, hari))
     return jam
-
-
-# ----- Izin / sakit oleh HR -----
-
-def catat_izin_sakit(form):
-    """Satu catatan per hari kerja di rentang tanggal (Sabtu/Minggu dilewati). Boleh tanggal lalu
-    (surat dokter menyusul) maupun tanggal ke depan."""
-    conn = get_db()
-    kid = (form.get("karyawan_id") or "").strip()
-    jenis = (form.get("jenis") or "").strip()
-    mulai = waktu.tanggal_valid((form.get("tanggal_mulai") or "").strip())
-    selesai = waktu.tanggal_valid((form.get("tanggal_selesai") or "").strip()) or mulai
-    alasan = (form.get("alasan") or "").strip()
-    k = ambil_karyawan(conn, kid)
-    if k["status"] == "keluar":
-        raise GagalLayanan(f"{k['nama']} sudah keluar")
-    if jenis not in JENIS_HR:
-        raise GagalLayanan("Jenis harus izin atau sakit")
-    if not mulai:
-        raise GagalLayanan("Tanggal mulai harus berformat YYYY-MM-DD")
-    if selesai < mulai:
-        raise GagalLayanan("Tanggal selesai tidak boleh mendahului tanggal mulai")
-    if (selesai - mulai).days >= BATAS_RENTANG:
-        raise GagalLayanan(f"Rentang izin/sakit paling lama {BATAS_RENTANG} hari")
-    if not alasan:
-        raise GagalLayanan("Alasan wajib diisi")
-    hari = [d for d in (mulai + timedelta(days=i) for i in range((selesai - mulai).days + 1)) if hari_kerja(d)]
-    if not hari:
-        raise GagalLayanan("Rentang tanggal itu hanya berisi Sabtu/Minggu")
-    with transaksi(conn):
-        for d in hari:
-            conn.execute("""INSERT INTO absensi (karyawan_id, tanggal, keterangan, alasan, dicatat_pada) VALUES (?, ?, ?, ?, ?)
-                            ON CONFLICT (karyawan_id, tanggal) DO UPDATE SET keterangan = excluded.keterangan,
-                                alasan = excluded.alasan, dicatat_pada = excluded.dicatat_pada""",
-                         (kid, d.isoformat(), jenis, alasan, waktu.sekarang()))
-    return k["nama"], jenis, len(hari)
-
-
-def hapus_izin_sakit(absensi_id):
-    conn = get_db()
-    with transaksi(conn):
-        a = conn.execute("""SELECT a.*, k.nama FROM absensi a JOIN karyawan k USING (karyawan_id)
-                             WHERE a.absensi_id = ?""", (absensi_id,)).fetchone()
-        if not a:
-            raise GagalLayanan("Catatan tidak ditemukan", 404)
-        conn.execute("DELETE FROM absensi WHERE absensi_id = ?", (absensi_id,))
-    return a["nama"], a["keterangan"], a["tanggal"]
-
-
-def daftar_izin_sakit(periode):
-    awal, akhir = waktu.batas_periode(periode)
-    return get_db().execute(
-        """SELECT a.*, k.nama FROM absensi a JOIN karyawan k USING (karyawan_id)
-           WHERE a.tanggal BETWEEN ? AND ? ORDER BY a.tanggal DESC, a.karyawan_id""",
-        (awal.isoformat(), akhir.isoformat())).fetchall()
 
 
 # ----- Contoh data untuk demo -----

@@ -63,7 +63,11 @@ def masuk():
             sisa = auth_web.sisa_kunci(alamat)
             flash("ID karyawan atau password salah." + (f" Login dikunci {sisa} detik." if sisa else ""), "gagal")
         elif k["status"] != "aktif":
-            flash(f"{k['nama']} sedang {k['status']}, jadi tidak bisa memakai Portal Absen.", "gagal")
+            c = get_db().execute("""SELECT COALESCE(jenis, 'cuti') FROM cuti WHERE karyawan_id = ?
+                                     AND tanggal_mulai <= ? AND tanggal_selesai >= ?""",
+                                 (k["karyawan_id"], waktu.hari_ini().isoformat(), waktu.hari_ini().isoformat())).fetchone()
+            keadaan = f"tercatat {c[0]} hari ini" if c and k["status"] == "cuti" else f"berstatus {k['status']}"
+            flash(f"{k['nama']} {keadaan}, jadi tidak bisa memakai Portal Absen.", "gagal")
         else:
             hr = session.get("pengguna")
             session.clear()  # sesi baru setiap login; sesi HR di browser yang sama tetap dipertahankan

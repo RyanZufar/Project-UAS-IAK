@@ -239,7 +239,7 @@ class UjiHRM(unittest.TestCase):
         # kecuali Dimas: 29 tidak check-in (alpa), 30 sakit (dicatat HR)
         self.app.config["HRM"]["absensi"]["presensi_mulai"] = "2026-12-28"
         self.presensi_semua(["2026-12-28", "2026-12-29", "2026-12-30"], kecuali={("EMP-011", "2026-12-29"), ("EMP-011", "2026-12-30")})
-        self.form("/absensi", karyawan_id="EMP-011", jenis="sakit", tanggal_mulai="2026-12-30", alasan="Demam")
+        self.form("/cuti", karyawan_id="EMP-011", jenis="sakit", tanggal_mulai="2026-12-30", alasan="Demam")
         self.semua_skor(4)
         self.form("/kpi/2026-12/hitung")
         d = self.query("SELECT * FROM penilaian_kinerja WHERE karyawan_id = 'EMP-011'")[0]
@@ -291,7 +291,7 @@ class UjiHRM(unittest.TestCase):
         self.assertIn("Check-in", arif.get("/absen").get_data(as_text=True))
         self.assertIn("/login", arif.get("/tugas").headers["Location"])  # bukan halaman HR
         # Kartika sedang cuti: ditolak
-        self.assertIn("sedang cuti", self.app.test_client().post("/absen/masuk", data={"username": "EMP-010", "password": "emp010"},
+        self.assertIn("tercatat cuti hari ini", self.app.test_client().post("/absen/masuk", data={"username": "EMP-010", "password": "emp010"},
                                                                    follow_redirects=True).get_data(as_text=True))
         # HR dan karyawan bisa login bersamaan; keluar dari salah satu tidak mengeluarkan yang lain
         arif.post("/login", data={"username": "admin", "password": "sandi-uji-123"})
@@ -344,29 +344,47 @@ class UjiHRM(unittest.TestCase):
             arif = [r for r in presensi.rekap("2026-12") if r["k"]["karyawan_id"] == "EMP-001"][0]
         self.assertEqual((arif["alpa"], arif["tidak_checkout"]), (1, 1))
 
-    def test_izin_sakit_oleh_hr(self):
+    def test_izin_sakit_cuti_satu_form(self):
         self.app.config["HRM"]["absensi"]["presensi_mulai"] = "2026-12-21"
         self.assertEqual(self.status_hari("EMP-003", "2026-12-24")["status"], "alpa")
         for salah in ({"jenis": "alpa"}, {"jenis": "hadir"}, {"alasan": ""}, {"tanggal_selesai": "2026-12-20"}):
-            self.form("/absensi", **{"karyawan_id": "EMP-003", "jenis": "sakit", "tanggal_mulai": "2026-12-24",
-                                     "alasan": "Demam", **salah})
-        self.assertEqual(self.query("SELECT COUNT(*) FROM absensi")[0][0], 0)
-        # Rentang Kamis 24 - Senin 28: Sabtu/Minggu dilewati; surat dokter menyusul untuk tanggal lalu
-        self.form("/absensi", karyawan_id="EMP-003", jenis="sakit", tanggal_mulai="2026-12-24",
+            self.form("/cuti", **{"karyawan_id": "EMP-003", "jenis": "sakit", "tanggal_mulai": "2026-12-24",
+                                  "alasan": "Demam", **salah})
+        self.assertEqual(self.query("SELECT COUNT(*) FROM cuti WHERE karyawan_id = 'EMP-003'")[0][0], 0)
+        # Surat dokter menyusul: sakit untuk tanggal lalu, satu catatan untuk satu rentang
+        self.form("/cuti", karyawan_id="EMP-003", jenis="sakit", tanggal_mulai="2026-12-24",
                   tanggal_selesai="2026-12-28", alasan="Demam, surat dokter")
-        self.assertIn("3 hari kerja", self._flash())
-        self.assertEqual([r[0] for r in self.query("SELECT tanggal FROM absensi ORDER BY tanggal")],
-                         ["2026-12-24", "2026-12-25", "2026-12-28"])
+        self.assertEqual(self.query("SELECT jenis, sumber FROM cuti WHERE karyawan_id = 'EMP-003'")[0][:], ("sakit", "hr"))
         self.assertEqual(self.status_hari("EMP-003", "2026-12-24")["status"], "sakit")
-        # Sakit hari ini: tidak bisa check-in dan tidak diberi tugas
-        self.form("/absensi", karyawan_id="EMP-011", jenis="izin", tanggal_mulai="2026-12-31", alasan="Urusan keluarga")
-        self.karyawan("EMP-011").post("/absen/check-in")
-        self.assertEqual(self.query("SELECT COUNT(*) FROM presensi")[0][0], 0)
+        self.assertEqual(self.status_hari("EMP-003", "2026-12-26")["status"], "libur")
+        # Tanggal yang sudah tercatat tidak bisa dicatat lagi
+        self.form("/cuti", karyawan_id="EMP-003", jenis="izin", tanggal_mulai="2026-12-28", alasan="x")
+        self.assertIn("sudah tercatat sakit", self._flash())
+        # Cuti tidak wajib beralasan
+        self.form("/cuti", karyawan_id="EMP-004", jenis="cuti", tanggal_mulai="2027-01-04", tanggal_selesai="2027-01-05")
+        self.assertEqual(self.query("SELECT jenis FROM cuti WHERE karyawan_id = 'EMP-004'")[0][0], "cuti")
+        # Izin hari ini: status cuti (SCM melihat cuti), tidak bisa check-in, tidak diberi tugas; besok aktif lagi
+        self.form("/cuti", karyawan_id="EMP-011", jenis="izin", tanggal_mulai="2026-12-31", alasan="Urusan keluarga")
+        self.c.get("/karyawan")
+        self.assertEqual(self.c.get("/v1/karyawan/EMP-011", headers=self.token("scm")).get_json()["status"], "cuti")
+        self.assertIn("tercatat izin hari ini", self.app.test_client().post(
+            "/absen/masuk", data={"username": "EMP-011", "password": "emp011"}, follow_redirects=True).get_data(as_text=True))
         self.assertEqual(self.tugas("scm", "LIS", "R1").status_code, 400)  # Kartika cuti, Dimas izin, Jihan manager
-        # Salah input bisa dihapus
-        aid = self.query("SELECT absensi_id FROM absensi WHERE tanggal = '2026-12-24'")[0][0]
-        self.form(f"/absensi/{aid}/hapus")
+        self.assertEqual(self.status_hari("EMP-011", "2026-12-31")["status"], "izin")
+        # Salah input bisa dihapus; status kembali aktif bila tidak ada catatan lain hari ini
+        cid = self.query("SELECT cuti_id FROM cuti WHERE karyawan_id = 'EMP-011'")[0][0]
+        self.form(f"/cuti/{cid}/hapus")
+        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-011'")[0][0], "aktif")
+        cid = self.query("SELECT cuti_id FROM cuti WHERE karyawan_id = 'EMP-003'")[0][0]
+        self.form(f"/cuti/{cid}/hapus")
         self.assertEqual(self.status_hari("EMP-003", "2026-12-24")["status"], "alpa")
+        # Catatan dari data awal tidak bisa dihapus dari sini
+        cid = self.query("SELECT cuti_id FROM cuti WHERE karyawan_id = 'EMP-010'")[0][0]
+        self.form(f"/cuti/{cid}/hapus")
+        self.assertIn("tidak bisa dihapus", self._flash())
+        halaman = self.c.get("/absensi").get_data(as_text=True)
+        self.assertIn("Catat izin / sakit / cuti", halaman)
+        self.assertIn("Izin, sakit, dan cuti", halaman)
 
     def test_cuti_berakhir_otomatis(self):
         # Cuti dari pengajuan SCM (sakit) dan cuti catatan HR: berakhir otomatis setelah tanggal selesai
@@ -378,12 +396,23 @@ class UjiHRM(unittest.TestCase):
         status = lambda kid: self.query("SELECT status FROM karyawan WHERE karyawan_id = ?", kid)[0][0]
         self.assertEqual((status("EMP-011"), status("EMP-014"), status("EMP-010")), ("cuti", "cuti", "cuti"))
         self.assertEqual(self.status_hari("EMP-011", "2026-12-31")["status"], "sakit")  # di rekap tercatat sakit
+        self.assertEqual(self.query("SELECT jenis, sumber FROM cuti WHERE karyawan_id = 'EMP-011'")[0][:], ("sakit", "pengajuan"))
         self.atur(tanggal_hari_ini="2027-01-04")
         self.c.get("/karyawan")
         # Kartika (cuti dari data awal) tetap cuti sampai HR menekan Akhiri cuti
         self.assertEqual((status("EMP-011"), status("EMP-014"), status("EMP-010")), ("aktif", "aktif", "cuti"))
         self.karyawan("EMP-011").post("/absen/check-in")
         self.assertEqual(self.query("SELECT COUNT(*) FROM presensi WHERE karyawan_id = 'EMP-011'")[0][0], 1)
+
+    def test_pemetaan_jenis_scm(self):
+        # SCM 'penting' -> izin di HRM; catatan HR 'sakit' -> riwayat SCM 'sakit'
+        self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-011", jenis_cuti="penting", tanggal_mulai="2027-01-04",
+                                          tanggal_selesai="2027-01-04").status_code, 201)
+        self.form("/pengajuan-cuti/CUT-0001/setujui")
+        self.assertEqual(self.query("SELECT jenis FROM cuti WHERE karyawan_id = 'EMP-011'")[0][0], "izin")
+        self.form("/cuti", karyawan_id="EMP-012", jenis="sakit", tanggal_mulai="2026-12-30", alasan="Flu")
+        r = self.c.get("/v1/cuti?id_pegawai=EMP-012", headers=self.token("scm")).get_json()["cuti"]
+        self.assertEqual([(c["jenis_cuti"], c["status"], c["sumber"]) for c in r], [("sakit", "disetujui", "hrm")])
 
     def test_isi_contoh_presensi(self):
         with self.app.app_context():

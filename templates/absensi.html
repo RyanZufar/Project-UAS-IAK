@@ -109,34 +109,20 @@
   {% else %}{{ kosong('Belum ada pengajuan') }}{% endif %}
 </div>
 
-<div class="grid2">
-  <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('absensi') }} Catat izin / sakit</h2>
-    <form class="kisi" method="post" action="{{ url_for('web.catat_izin_sakit') }}" style="margin-top:14px">
-      <label>Karyawan
-        <select name="karyawan_id">{% for k in karyawan if k.status != 'keluar' %}<option value="{{ k.karyawan_id }}">{{ k.karyawan_id }} · {{ k.nama }}</option>{% endfor %}</select>
-      </label>
-      <label>Jenis
-        <select name="jenis"><option value="sakit">sakit</option><option value="izin">izin</option></select>
-      </label>
-      <label>Mulai <input type="date" name="tanggal_mulai" value="{{ hari_ini }}" required></label>
-      <label>Sampai <input type="date" name="tanggal_selesai" value="{{ hari_ini }}" required></label>
-      <label style="grid-column: 1 / -1">Alasan <input name="alasan" placeholder="mis. demam, surat dokter" required></label>
-      <div><button>{{ ikon('centang', 16) }} Simpan</button></div>
-    </form>
-  </div>
-  <div class="kartu">
-    <h2 class="judul-kartu">{{ ikon('jam') }} Catat cuti</h2>
-    <form class="kisi" method="post" action="{{ url_for('web.catat_cuti') }}" style="margin-top:14px">
-      <label>Karyawan
-        <select name="karyawan_id">{% for k in karyawan if k.status != 'keluar' %}<option value="{{ k.karyawan_id }}">{{ k.karyawan_id }} · {{ k.nama }}</option>{% endfor %}</select>
-      </label>
-      <label>Mulai <input type="date" name="tanggal_mulai" required></label>
-      <label>Selesai <input type="date" name="tanggal_selesai" required></label>
-      <label>Keterangan <input name="keterangan" placeholder="opsional"></label>
-      <div><button>{{ ikon('centang', 16) }} Simpan</button></div>
-    </form>
-  </div>
+<div class="kartu">
+  <h2 class="judul-kartu">{{ ikon('jam') }} Catat izin / sakit / cuti</h2>
+  <form class="kisi" method="post" action="{{ url_for('web.catat_cuti') }}" style="margin-top:14px">
+    <label>Karyawan
+      <select name="karyawan_id">{% for k in karyawan if k.status != 'keluar' %}<option value="{{ k.karyawan_id }}">{{ k.karyawan_id }} · {{ k.nama }}</option>{% endfor %}</select>
+    </label>
+    <label>Jenis
+      <select name="jenis"><option value="sakit">sakit</option><option value="izin">izin</option><option value="cuti">cuti</option></select>
+    </label>
+    <label>Mulai <input type="date" name="tanggal_mulai" value="{{ hari_ini }}" required></label>
+    <label>Sampai <input type="date" name="tanggal_selesai" value="{{ hari_ini }}" required></label>
+    <label style="grid-column: 1 / -1">Alasan <input name="alasan" placeholder="mis. demam, surat dokter (wajib untuk sakit dan izin)"></label>
+    <div><button>{{ ikon('centang', 16) }} Simpan</button></div>
+  </form>
 </div>
 
 <div class="grid-3-2">
@@ -178,34 +164,27 @@
     </div>
   </div>
 
-  <div style="display:flex;flex-direction:column;gap:18px">
-    <div class="kartu rapat">
-      <div class="kartu-kepala"><h2 class="judul-kartu">{{ ikon('absensi') }} Izin dan sakit {{ periode }}</h2></div>
-      {% if izin_sakit %}
-      <div class="gulir"><table>
-        <thead><tr><th>Tanggal</th><th>Karyawan</th><th>Jenis dan alasan</th><th></th></tr></thead>
-        <tbody>{% for a in izin_sakit %}<tr>
-          <td class="redup kode">{{ a.tanggal }}</td><td>{{ a.nama }}</td>
-          <td>{{ lencana(a.keterangan) }}{% if a.alasan %}<div class="redup kecil">{{ a.alasan }}</div>{% endif %}</td>
-          <td style="text-align:right">
-            <form class="sebaris" method="post" action="{{ url_for('web.hapus_izin_sakit', absensi_id=a.absensi_id) }}"
-                  onsubmit="return confirm('Hapus catatan {{ a.keterangan }} {{ a.nama }} tanggal {{ a.tanggal }}?')">
-              <input type="hidden" name="periode" value="{{ periode }}"><button class="kecil bahaya">Hapus</button>
-            </form>
-          </td>
-        </tr>{% endfor %}</tbody>
-      </table></div>
-      {% else %}{{ kosong('Belum ada izin atau sakit') }}{% endif %}
-    </div>
-    <div class="kartu rapat">
-      <div class="kartu-kepala"><h2 class="judul-kartu">{{ ikon('jam') }} Cuti beririsan {{ periode }}</h2></div>
-      {% if cuti %}
-      <div class="gulir"><table>
-        <thead><tr><th>Karyawan</th><th>Rentang</th><th>Keterangan</th></tr></thead>
-        <tbody>{% for c in cuti %}<tr><td>{{ c.nama }}</td><td class="redup">{{ c.tanggal_mulai }} → {{ c.tanggal_selesai }}</td><td class="redup">{{ c.keterangan or '' }}</td></tr>{% endfor %}</tbody>
-      </table></div>
-      {% else %}{{ kosong('Tidak ada cuti') }}{% endif %}
-    </div>
+  <div class="kartu rapat">
+    <div class="kartu-kepala"><h2 class="judul-kartu">{{ ikon('jam') }} Izin, sakit, dan cuti {{ periode }}</h2></div>
+    {% if cuti %}
+    <div class="gulir"><table>
+      <thead><tr><th>Karyawan</th><th>Jenis</th><th>Tanggal</th><th>Alasan</th><th></th></tr></thead>
+      <tbody>{% for c in cuti %}<tr>
+        <td>{{ c.nama }}<div class="redup kecil">{{ 'pengajuan ' ~ c.id_pengajuan ~ ' (SCM)' if c.id_pengajuan else 'data awal' if c.sumber == 'seed' else 'dicatat HR' }}</div></td>
+        <td>{{ lencana(c.jenis or 'cuti') }}</td>
+        <td class="redup kode" style="white-space:nowrap">{{ c.tanggal_mulai }}{% if c.tanggal_selesai != c.tanggal_mulai %}<br>→ {{ c.tanggal_selesai }}{% endif %}</td>
+        <td class="redup kecil">{{ c.keterangan or '' }}</td>
+        <td style="text-align:right">
+          {% if c.sumber not in ('seed', 'pengajuan') and not c.id_pengajuan %}
+          <form class="sebaris" method="post" action="{{ url_for('web.hapus_cuti', cuti_id=c.cuti_id) }}"
+                onsubmit="return confirm('Hapus catatan {{ c.jenis or 'cuti' }} {{ c.nama }}?')">
+            <input type="hidden" name="periode" value="{{ periode }}"><button class="kecil bahaya">Hapus</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ kosong('Belum ada izin, sakit, atau cuti') }}{% endif %}
   </div>
 </div>
 {% endblock %}
