@@ -17,7 +17,7 @@
       <label>Nama lengkap <input name="nama" value="{{ isian.get('nama', '') }}" maxlength="100" required></label>
       <label>Email <input name="email" type="email" value="{{ isian.get('email', '') }}" maxlength="120" required></label>
       <label>Telepon <input name="telepon" value="{{ isian.get('telepon', '') }}" placeholder="08xxxxxxxxxx" maxlength="20" required></label>
-      <label>Link CV <span class="redup kecil">(opsional, misalnya Google Drive)</span>
+      <label><span>Link CV <span class="redup kecil">(opsional, misalnya Google Drive)</span></span>
         <input name="link_cv" type="url" value="{{ isian.get('link_cv', '') }}" placeholder="https://" maxlength="300"></label>
       <div><button>{{ ikon('kirim', 16) }} Kirim lamaran</button></div>
     </form>

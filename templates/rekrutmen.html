@@ -1,23 +1,29 @@
 {% extends "base.html" %}
 {% from "_ui.html" import ikon, lencana, avatar, kosong, pilih_jabatan %}
 {% block judul %}Rekrutmen{% endblock %}
+{% block subjudul %}Buka lowongan, tinjau lamaran yang masuk dari halaman Karir, lalu putuskan Interview, Terima, atau Tolak.{% endblock %}
 {% block aksi_kepala %}
-<a class="tombol kedua" href="{{ url_for('karir.daftar') }}" target="_blank" rel="noopener">{{ ikon('panah', 16) }} Buka halaman Karir</a>
+<a class="tombol kedua" href="{{ url_for('karir.daftar') }}" target="_blank" rel="noopener">{{ ikon('panah', 15) }} Buka halaman Karir</a>
 {% endblock %}
 {% block isi %}
-<div class="kartu">
-  <h2 class="judul-kartu">{{ ikon('tambah') }} Buat lowongan</h2>
-  <form class="kisi" method="post" action="{{ url_for('web.buat_lowongan') }}" style="margin-top:14px" id="form-lowongan">
-    <label>Divisi
-      <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}">{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
-    </label>
-    <label>Jabatan {{ pilih_jabatan(jabatan) }}</label>
-    <label>Kuota <input name="kuota" type="number" min="1" value="1" required></label>
-    <label>Gaji pokok <input name="gaji_pokok" inputmode="numeric" required data-saran='{{ saran_gaji|tojson }}'></label>
-    <label style="grid-column: 1 / -1">Deskripsi
-      <textarea name="deskripsi" rows="3" maxlength="1000" placeholder="Tugas utama dan syarat singkat"></textarea></label>
-    <div style="grid-column: 1 / -1" class="deret-tombol">
-      <button>{{ ikon('tambah', 16) }} Buat lowongan</button>
+<div class="kartu rapat">
+  <div class="kartu-kepala">
+    <h2 class="judul-kartu">{{ ikon('tambah', 15) }} Buat lowongan</h2>
+    <span class="kode redup">{{ divisi|length }} divisi</span>
+  </div>
+  <form class="kartu-badan" method="post" action="{{ url_for('web.buat_lowongan') }}" id="form-lowongan">
+    <div class="form-grid-lowongan-baru">
+      <label>Divisi
+        <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}">{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
+      </label>
+      <label>Jabatan {{ pilih_jabatan(jabatan) }}</label>
+      <label>Kuota <input name="kuota" class="input-mono" type="number" min="1" value="1" required></label>
+      <label>Gaji pokok <input name="gaji_pokok" class="input-mono" inputmode="numeric" required data-saran='{{ saran_gaji|tojson }}'></label>
+      <label style="grid-column: 1 / -1">Deskripsi
+        <textarea name="deskripsi" rows="3" maxlength="1000"></textarea></label>
+    </div>
+    <div class="form-kaki">
+      <button>{{ ikon('tambah', 15) }} Buat lowongan</button>
     </div>
   </form>
 </div>
@@ -25,25 +31,34 @@
 {% for x in lowongan %}
 <div class="kartu rapat">
   <div class="kartu-kepala">
-    <div class="lowongan-kepala" style="flex:1">
-      <div>
-        <h2 class="judul-kartu">{{ ikon('rekrutmen') }} {{ x.l.jabatan }} <span class="kode redup">{{ x.l.lowongan_id }}</span></h2>
-        <div class="saluran">
-          <span class="chip divisi">{{ x.l.divisi_id }} · {{ x.l.nama_divisi }}</span>
-          <span>gaji pokok<b>{{ x.l.gaji_pokok|rupiah }}</b></span>
-          {% for t, label in [('melamar', 'melamar'), ('wawancara', 'interview'), ('diterima', 'diterima'), ('ditolak', 'ditolak')] %}
-            <span>{{ label }}<b>{{ x.pelamar|selectattr('tahap', 'in', [t, 'seleksi'] if t == 'melamar' else [t])|list|length }}</b></span>
-          {% endfor %}
-        </div>
-        {% if x.l.deskripsi %}<p class="redup kecil" style="margin:8px 0 0;white-space:pre-line">{{ x.l.deskripsi }}</p>{% endif %}
+    <div class="lowongan-kepala">
+      <div class="lowongan-info">
+        <h2 class="judul-kartu">{{ ikon('rekrutmen', 15) }} {{ x.l.jabatan }}</h2>
+        <span class="kode redup">{{ x.l.lowongan_id }}</span>
+        <span class="chip divisi">{{ x.l.divisi_id }} · {{ x.l.nama_divisi }}</span>
+        {{ lencana(x.l.status) }}
       </div>
       <div class="kuota">
-        <div style="display:flex;justify-content:space-between;gap:12px"><span class="redup kecil">Kuota terisi</span>{{ lencana(x.l.status) }}</div>
-        <b>{{ x.terisi }} / {{ x.l.kuota }}</b>
+        <div class="kuota-atas">
+          <span class="redup kecil">Kuota terisi</span>
+          <span class="kuota-angka">{{ x.terisi }} / {{ x.l.kuota }}</span>
+        </div>
         <div class="batang"><span style="width: {{ (x.terisi / x.l.kuota * 100)|round(1) }}%"></span></div>
       </div>
     </div>
   </div>
+
+  <div class="saluran-strip">
+    <div class="saluran-tahap">
+      {% for t, label in [('melamar', 'melamar'), ('wawancara', 'interview'), ('diterima', 'diterima'), ('ditolak', 'ditolak')] %}
+        {% set jml = x.pelamar|selectattr('tahap', 'in', [t, 'seleksi'] if t == 'melamar' else [t])|list|length %}
+        <span class="{{ 'ada' if jml }}">{{ label }} <b>{{ jml }}</b></span>
+      {% endfor %}
+    </div>
+    <span class="redup kecil">gaji pokok <b class="kode tebal">{{ x.l.gaji_pokok|rupiah }}</b></span>
+  </div>
+  {% if x.l.deskripsi %}<p class="lowongan-deskripsi">{{ x.l.deskripsi }}</p>{% endif %}
+
   {% if x.pelamar %}
   {% set ada_menunggu = x.pelamar|selectattr('tahap', 'in', ['melamar', 'seleksi', 'wawancara'])|list|length > 0 %}
   <div class="gulir">
@@ -52,11 +67,24 @@
       <tbody>
       {% for p in x.pelamar %}
         <tr>
-          <td><div class="orang">{{ avatar(p.nama, True) }}<div><b>{{ p.nama }}</b><small>{{ p.pelamar_id }} · {{ p.dibuat_pada[:10] }}{{ ' · lewat Karir' if p.sumber == 'karir' }}</small></div></div></td>
-          <td class="kecil">{{ p.email }}{% if p.telepon %}<div class="redup">{{ p.telepon }}</div>{% endif %}
-            {% if p.link_cv %}<div><a href="{{ p.link_cv }}" target="_blank" rel="noopener noreferrer">Lihat CV</a></div>{% endif %}</td>
-          <td>{{ lencana('wawancara', 'interview') if p.tahap == 'wawancara' else lencana('melamar') if p.tahap == 'seleksi' else lencana(p.tahap) }}
-            {% if p.catatan %}<div class="redup kecil">{{ p.catatan }}</div>{% endif %}</td>
+          <td>
+            <div class="orang">
+              {{ avatar(p.nama, True) }}
+              <div>
+                <b>{{ p.nama }}</b>
+                <small><span class="kode">{{ p.pelamar_id }}</span> · <span class="kode">{{ p.dibuat_pada[:10] }}</span>{{ ' · lewat Karir' if p.sumber == 'karir' }}</small>
+              </div>
+            </div>
+          </td>
+          <td class="kecil">
+            {{ p.email }}
+            {% if p.telepon %}<div class="redup kode">{{ p.telepon }}</div>{% endif %}
+            {% if p.link_cv %}<div><a href="{{ p.link_cv }}" target="_blank" rel="noopener noreferrer">Lihat CV</a></div>{% endif %}
+          </td>
+          <td>
+            {{ lencana('wawancara', 'interview') if p.tahap == 'wawancara' else lencana('melamar') if p.tahap == 'seleksi' else lencana(p.tahap) }}
+            {% if p.catatan %}<div class="redup kecil" style="margin-top:4px">{{ p.catatan }}</div>{% endif %}
+          </td>
           {% if ada_menunggu %}
           <td>
             {% if p.tahap in ('melamar', 'seleksi', 'wawancara') %}

@@ -7,12 +7,13 @@
   <title>Masuk · Portal Absen</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="absen">
   <main class="absen-kartu kartu">
-    <div class="absen-merek"><span class="merek-logo">{{ ikon('jam', 18) }}</span><b>Portal Absen</b></div>
+    <div class="absen-merek"><span class="merek-logo"><img src="{{ url_for('static', filename='logo-h10.svg') }}" alt="" width="30" height="30"></span><b>Portal Absen</b></div>
     <h1>Masuk karyawan</h1>
     {% with daftar = get_flashed_messages(with_categories=true) %}
       {% for kategori, pesan in daftar %}

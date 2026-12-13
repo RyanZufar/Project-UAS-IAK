@@ -7,13 +7,14 @@
   <title>{% block judul %}Karir{% endblock %} · Platform Streaming Musik</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="karir">
   <header class="karir-kepala">
     <div class="karir-dalam">
-      <a class="karir-merek" href="{{ url_for('karir.daftar') }}"><span class="merek-logo">{{ ikon('musik', 18) }}</span><b>Karir</b><span class="redup">Platform Streaming Musik</span></a>
+      <a class="karir-merek" href="{{ url_for('karir.daftar') }}"><span class="merek-logo"><img src="{{ url_for('static', filename='logo-h10.svg') }}" alt="" width="30" height="30"></span><b>Karir</b><span class="redup">Platform Streaming Musik</span></a>
     </div>
   </header>
   <main class="karir-dalam karir-isi">
