@@ -56,7 +56,6 @@
           <td class="kecil">{{ p.email }}{% if p.telepon %}<div class="redup">{{ p.telepon }}</div>{% endif %}
             {% if p.link_cv %}<div><a href="{{ p.link_cv }}" target="_blank" rel="noopener noreferrer">Lihat CV</a></div>{% endif %}</td>
           <td>{{ lencana('wawancara', 'interview') if p.tahap == 'wawancara' else lencana('melamar') if p.tahap == 'seleksi' else lencana(p.tahap) }}
-            {% if p.karyawan_id %}<div class="redup kecil">menjadi {{ p.karyawan_id }}</div>{% endif %}
             {% if p.catatan %}<div class="redup kecil">{{ p.catatan }}</div>{% endif %}</td>
           {% if ada_menunggu %}
           <td>
