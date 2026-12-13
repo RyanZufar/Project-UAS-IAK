@@ -273,7 +273,7 @@ def _tambah_kolom_baru(conn):
         for k in kolom:
             if k.split()[0] not in ada:
                 conn.execute(f"ALTER TABLE {tabel} ADD COLUMN {k}")
-    # Cuti dari data awal tidak berakhir otomatis (lihat akhiri_cuti_otomatis).
+    # Penanda catatan cuti dari data awal (tidak bisa dihapus dari daftar izin/sakit/cuti).
     conn.execute("UPDATE cuti SET sumber = 'seed' WHERE sumber IS NULL AND keterangan = 'Cuti (dari data awal)'")
     # Jenis catatan cuti (izin / sakit / cuti). Data lama: ikuti jenis pengajuan SCM bila ada, selain itu cuti.
     conn.execute("""UPDATE cuti SET jenis = COALESCE(

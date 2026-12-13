@@ -183,20 +183,6 @@ def ubah_karyawan(karyawan_id):
     return redirect(url_for("web.karyawan"))
 
 
-@bp.post("/karyawan/<karyawan_id>/mulai-cuti")
-def mulai_cuti(karyawan_id):
-    _jalankan(lambda: svc_karyawan.mulai_cuti(karyawan_id, request.form),
-              lambda h: f"{h[0]} mulai cuti {h[1]} sampai {h[2]}. Tanggal cuti tercatat dan status menjadi cuti.")
-    return redirect(url_for("web.absensi"))
-
-
-@bp.post("/karyawan/<karyawan_id>/status")
-def ganti_status(karyawan_id):
-    status = request.form.get("status")
-    _jalankan(lambda: svc_karyawan.ganti_status(karyawan_id, status), f"Status {karyawan_id} menjadi {status}")
-    return redirect(url_for("web.absensi"))
-
-
 @bp.get("/absensi")
 def absensi():
     periode = _periode()
@@ -206,7 +192,7 @@ def absensi():
                            cuti=svc_karyawan.daftar_cuti(periode),
                            rekap=svc_presensi.rekap(periode), hadir_hari_ini=svc_presensi.kehadiran_hari_ini(),
                            atur=svc_presensi.pengaturan(), presensi_mulai=svc_presensi.presensi_mulai().isoformat(),
-                           cuti_hari_ini=svc_karyawan.cuti_hari_ini(), hari_ini=hari_ini().isoformat(),
+                           hari_ini=hari_ini().isoformat(),
                            pengajuan=svc_pengajuan.daftar_pengajuan(), jenis_cuti=svc_pengajuan.JENIS_CUTI)
 
 

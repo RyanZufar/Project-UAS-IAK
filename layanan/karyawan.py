@@ -1,6 +1,5 @@
 """Karyawan, divisi, absensi, dan cuti."""
 import json
-from datetime import timedelta
 from pathlib import Path
 
 import waktu
@@ -104,7 +103,7 @@ def uang(teks, nama, boleh_nol=True):
 
 
 def tambah_karyawan(form):
-    """Karyawan baru selalu berstatus aktif. Cuti dimulai lewat Mulai cuti supaya tanggalnya tercatat."""
+    """Karyawan baru selalu berstatus aktif. Status cuti mengikuti catatan izin/sakit/cuti."""
     conn = get_db()
     data = validasi_data_karyawan(conn, form)
     with transaksi(conn):
@@ -125,11 +124,11 @@ def buat_karyawan(conn, data, status="aktif"):
 def ubah_karyawan(karyawan_id, form):
     conn = get_db()
     data = validasi_data_karyawan(conn, form, ambil_karyawan(conn, karyawan_id))
-    status_baru = form.get("status") or ""
-    if status_baru not in STATUS_KARYAWAN:
-        raise GagalLayanan("Status harus aktif, cuti, atau keluar")
     with transaksi(conn):
         lama = ambil_karyawan(conn, karyawan_id)
+        status_baru = form.get("status") or lama["status"]
+        if status_baru not in STATUS_KARYAWAN:
+            raise GagalLayanan("Status harus aktif, cuti, atau keluar")
         conn.execute(
             """UPDATE karyawan SET nama = ?, divisi_id = ?, jabatan = ?, email = ?, tanggal_masuk = ?,
                    gaji_pokok = ?, tunjangan = ? WHERE karyawan_id = ?""",
@@ -138,53 +137,28 @@ def ubah_karyawan(karyawan_id, form):
         _ganti_status(conn, lama, status_baru)
 
 
-def ganti_status(karyawan_id, status_baru):
-    if status_baru not in STATUS_KARYAWAN:
-        raise GagalLayanan("Status harus aktif, cuti, atau keluar")
-    conn = get_db()
-    with transaksi(conn):
-        _ganti_status(conn, ambil_karyawan(conn, karyawan_id), status_baru)
-
-
 def _ganti_status(conn, lama, baru):
-    """Aturan perubahan status: keluar bersifat final, keluar mengisi tanggal_keluar,
-    kembali dari cuti memendekkan catatan cuti yang sedang berjalan."""
+    """Status aktif/cuti mengikuti catatan izin/sakit/cuti secara otomatis (mulai_cuti_terjadwal dan
+    akhiri_cuti_otomatis). Yang diubah manual hanya keluar, dan keluar bersifat final."""
     if lama["status"] == baru:
         return
     if lama["status"] == "keluar":
         raise GagalLayanan(f"{lama['nama']} sudah berstatus keluar dan tidak dapat diaktifkan kembali")
-    hari_ini = waktu.hari_ini()
-    if baru == "cuti" and not cuti_berjalan(conn, lama["karyawan_id"], hari_ini.isoformat()):
-        # Status cuti harus disertai catatan tanggal cuti, karena KPI membaca tanggal cuti.
-        raise GagalLayanan(f"Catat tanggal cuti {lama['nama']} dulu: gunakan tombol Mulai cuti di halaman "
-                           "Absensi & Cuti, atau catat cuti yang mencakup hari ini.")
-    if baru == "keluar":
-        conn.execute("UPDATE karyawan SET status = 'keluar', tanggal_keluar = ? WHERE karyawan_id = ?",
-                     (hari_ini.isoformat(), lama["karyawan_id"]))
-        return
-    conn.execute("UPDATE karyawan SET status = ? WHERE karyawan_id = ?", (baru, lama["karyawan_id"]))
-    if lama["status"] == "cuti" and baru == "aktif":
-        kemarin = (hari_ini - timedelta(days=1)).isoformat()
-        hari = hari_ini.isoformat()
-        conn.execute("""DELETE FROM cuti WHERE karyawan_id = ? AND tanggal_mulai >= ? AND tanggal_selesai >= ?
-                        AND tanggal_mulai <= ?""", (lama["karyawan_id"], hari, hari, hari))
-        conn.execute("""UPDATE cuti SET tanggal_selesai = ? WHERE karyawan_id = ? AND tanggal_mulai < ?
-                        AND tanggal_selesai >= ?""", (kemarin, lama["karyawan_id"], hari, hari))
+    if baru != "keluar":
+        raise GagalLayanan(f"Status aktif/cuti {lama['nama']} mengikuti catatan izin, sakit, dan cuti. "
+                           "Catat lewat form Izin / sakit / cuti di halaman Absensi & Cuti.")
+    conn.execute("UPDATE karyawan SET status = 'keluar', tanggal_keluar = ? WHERE karyawan_id = ?",
+                 (waktu.hari_ini().isoformat(), lama["karyawan_id"]))
 
 
 def akhiri_cuti_otomatis(conn=None):
-    """Karyawan berstatus cuti yang cutinya sudah lewat tanggal selesai otomatis kembali aktif.
-    Pengecualian: cuti dari data awal (sumber 'seed'), yang hanya tercatat sampai akhir periode demo;
-    karyawan itu tetap cuti sampai HR menekan Akhiri cuti."""
+    """Karyawan berstatus cuti yang catatan cutinya sudah lewat tanggal selesai otomatis kembali aktif."""
     conn = conn or get_db()
     hari = waktu.hari_ini().isoformat()
     syarat = """status = 'cuti'
         AND NOT EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id
                             AND c.tanggal_mulai <= ? AND c.tanggal_selesai >= ?)
-        AND EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id AND c.tanggal_selesai < ?)
-        AND NOT EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id AND c.sumber = 'seed'
-                            AND c.tanggal_selesai = (SELECT MAX(c2.tanggal_selesai) FROM cuti c2
-                                                      WHERE c2.karyawan_id = karyawan.karyawan_id))"""
+        AND EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id AND c.tanggal_selesai < ?)"""
     args = (hari, hari, hari)
     if not conn.execute(f"SELECT 1 FROM karyawan WHERE {syarat} LIMIT 1", args).fetchone():
         return 0
@@ -194,7 +168,7 @@ def akhiri_cuti_otomatis(conn=None):
 
 def mulai_cuti_terjadwal(conn=None):
     """Karyawan aktif yang catatan cutinya sudah mulai (hari ini masuk rentang cuti) otomatis berstatus cuti.
-    Berakhirnya diurus akhiri_cuti_otomatis (kecuali cuti dari data awal)."""
+    Berakhirnya diurus akhiri_cuti_otomatis."""
     conn = conn or get_db()
     hari = waktu.hari_ini().isoformat()
     syarat = """status = 'aktif' AND EXISTS (SELECT 1 FROM cuti c WHERE c.karyawan_id = karyawan.karyawan_id
@@ -210,42 +184,6 @@ def cuti_berjalan(conn, karyawan_id, tanggal):
     return conn.execute(
         """SELECT * FROM cuti WHERE karyawan_id = ? AND tanggal_mulai <= ? AND tanggal_selesai >= ?
             ORDER BY tanggal_selesai DESC LIMIT 1""", (karyawan_id, tanggal, tanggal)).fetchone()
-
-
-def mulai_cuti(karyawan_id, form):
-    """Tombol Mulai cuti: mencatat cuti dari hari ini sampai tanggal selesai, lalu mengubah status
-    menjadi cuti dalam satu transaksi. Bila sudah ada catatan cuti yang mencakup hari ini, catatan itu
-    dipakai dan hanya status yang diubah."""
-    conn = get_db()
-    hari = waktu.hari_ini().isoformat()
-    with transaksi(conn):
-        k = ambil_karyawan(conn, karyawan_id)
-        if k["status"] != "aktif":
-            raise GagalLayanan(f"{k['nama']} berstatus {k['status']}, jadi cuti tidak bisa dimulai")
-        ada = cuti_berjalan(conn, karyawan_id, hari)
-        if ada:
-            selesai = ada["tanggal_selesai"]
-        else:
-            tanggal = waktu.tanggal_valid((form.get("tanggal_selesai") or "").strip())
-            if not tanggal:
-                raise GagalLayanan(f"Isi tanggal selesai cuti {k['nama']} (format YYYY-MM-DD)")
-            selesai = tanggal.isoformat()
-            if selesai < hari:
-                raise GagalLayanan("Tanggal selesai cuti tidak boleh sebelum hari ini")
-            conn.execute("""INSERT INTO cuti (karyawan_id, tanggal_mulai, tanggal_selesai, keterangan, sumber, jenis)
-                            VALUES (?, ?, ?, ?, 'hr', 'cuti')""",
-                         (karyawan_id, hari, selesai, (form.get("keterangan") or "").strip() or None))
-        conn.execute("UPDATE karyawan SET status = 'cuti' WHERE karyawan_id = ?", (karyawan_id,))
-    return k["nama"], hari, selesai
-
-
-def cuti_hari_ini():
-    """{karyawan_id: tanggal_selesai} untuk karyawan yang punya catatan cuti mencakup hari ini."""
-    hari = waktu.hari_ini().isoformat()
-    rows = get_db().execute(
-        """SELECT karyawan_id, MAX(tanggal_selesai) AS selesai FROM cuti
-            WHERE tanggal_mulai <= ? AND tanggal_selesai >= ? GROUP BY karyawan_id""", (hari, hari))
-    return {r["karyawan_id"]: r["selesai"] for r in rows}
 
 
 JENIS_TIDAK_MASUK = ("sakit", "izin", "cuti")

@@ -130,12 +130,12 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual(self.tugas("scm", "LIS", "X-3", tenggat="20-12-2026").status_code, 400)
 
         for kid in ("EMP-021", "EMP-022"):
-            self.form(f"/karyawan/{kid}/mulai-cuti", tanggal_selesai="2027-01-05")
+            self.form("/cuti", karyawan_id=kid, jenis="cuti", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-05")
         tanpa = self.c.post("/v1/tugas", headers=self.token("scm"),
                             json={"ref": "X-4", "dari": "scm", "divisi": "HR", "tenggat": "2026-12-20", "judul": "x"})
         self.assertEqual(tanpa.status_code, 400)
 
-        self.form("/karyawan/EMP-011/mulai-cuti", tanggal_selesai="2027-01-05")
+        self.form("/cuti", karyawan_id="EMP-011", jenis="cuti", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-05")
         hanya_manager = self.tugas("scm", "LIS", "X-5")
         self.assertEqual(hanya_manager.status_code, 400)
         self.assertIn("selain manager", hanya_manager.get_json()["error"])
@@ -399,8 +399,8 @@ class UjiHRM(unittest.TestCase):
         self.assertEqual(self.query("SELECT jenis, sumber FROM cuti WHERE karyawan_id = 'EMP-011'")[0][:], ("sakit", "pengajuan"))
         self.atur(tanggal_hari_ini="2027-01-04")
         self.c.get("/karyawan")
-        # Kartika (cuti dari data awal) tetap cuti sampai HR menekan Akhiri cuti
-        self.assertEqual((status("EMP-011"), status("EMP-014"), status("EMP-010")), ("aktif", "aktif", "cuti"))
+        # Semua berakhir otomatis, termasuk Kartika (cuti dari data awal sampai 31 Des)
+        self.assertEqual((status("EMP-011"), status("EMP-014"), status("EMP-010")), ("aktif", "aktif", "aktif"))
         self.karyawan("EMP-011").post("/absen/check-in")
         self.assertEqual(self.query("SELECT COUNT(*) FROM presensi WHERE karyawan_id = 'EMP-011'")[0][0], 1)
 
@@ -689,45 +689,40 @@ class UjiHRM(unittest.TestCase):
             self.assertTrue({"gaji_pokok", "deskripsi"} <= {r["name"] for r in get_db().execute("PRAGMA table_info(lowongan)")})
             self.assertTrue({"link_cv", "sumber", "catatan"} <= {r["name"] for r in get_db().execute("PRAGMA table_info(pelamar)")})
 
-    def test_status_keluar_final_dan_cuti_dipendekkan(self):
-        self.form("/karyawan/EMP-010/status", status="aktif")
-        self.assertEqual(self.query("SELECT tanggal_selesai FROM cuti WHERE karyawan_id = 'EMP-010'")[0][0], "2026-12-30")
-        self.form("/karyawan/EMP-015/status", status="keluar")
-        self.assertEqual(self.query("SELECT tanggal_keluar FROM karyawan WHERE karyawan_id = 'EMP-015'")[0][0], "2026-12-31")
-        self.form("/karyawan/EMP-015/status", status="aktif")
-        self.assertIn("keluar", self._flash())
+    def ubah_status_karyawan(self, kid, status):
+        k = self.query("SELECT * FROM karyawan WHERE karyawan_id = ?", kid)[0]
+        self.form(f"/karyawan/{kid}/ubah", nama=k["nama"], divisi_id=k["divisi_id"], jabatan=k["jabatan"], email=k["email"],
+                  tanggal_masuk=k["tanggal_masuk"], gaji_pokok=str(k["gaji_pokok"]), tunjangan=str(k["tunjangan"]), status=status)
+        return self._flash()
 
-    def test_mulai_cuti_mencatat_tanggal(self):
-        # Tanpa tanggal selesai -> ditolak, status tetap aktif
-        self.form("/karyawan/EMP-014/mulai-cuti")
-        self.assertIn("tanggal selesai", self._flash())
-        self.form("/karyawan/EMP-014/mulai-cuti", tanggal_selesai="2026-12-20")  # sebelum hari ini (31 Des)
-        self.assertIn("tidak boleh sebelum", self._flash())
-        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-014'")[0][0], "aktif")
-        # Dengan tanggal -> cuti tercatat dari hari ini, status cuti, dalam satu langkah
-        self.form("/karyawan/EMP-014/mulai-cuti", tanggal_selesai="2027-01-07")
+    def test_status_manual_hanya_keluar(self):
+        status = lambda kid: self.query("SELECT status FROM karyawan WHERE karyawan_id = ?", kid)[0][0]
+        # Aktif/cuti tidak bisa diubah manual: mengikuti catatan izin/sakit/cuti
+        self.assertIn("mengikuti catatan izin, sakit, dan cuti", self.ubah_status_karyawan("EMP-010", "aktif"))
+        self.assertIn("mengikuti catatan izin, sakit, dan cuti", self.ubah_status_karyawan("EMP-015", "cuti"))
+        self.assertEqual((status("EMP-010"), status("EMP-015")), ("cuti", "aktif"))
+        self.assertEqual(self.query("SELECT tanggal_selesai FROM cuti WHERE karyawan_id = 'EMP-010'")[0][0], "2026-12-31")
+        # Halaman Ubah hanya menawarkan status sekarang dan keluar
+        halaman = self.c.get("/karyawan/EMP-015/ubah").get_data(as_text=True)
+        self.assertIn("<option selected>aktif</option><option >keluar</option>", halaman)
+        self.assertNotIn(">cuti</option>", halaman)
+        # Keluar mengisi tanggal keluar dan bersifat final
+        self.ubah_status_karyawan("EMP-015", "keluar")
+        self.assertEqual(self.query("SELECT status, tanggal_keluar FROM karyawan WHERE karyawan_id = 'EMP-015'")[0][:],
+                         ("keluar", "2026-12-31"))
+        self.assertIn("keluar", self.ubah_status_karyawan("EMP-015", "aktif"))
+        # Tombol Mulai/Akhiri cuti sudah tidak ada
+        self.assertEqual(self.c.post("/karyawan/EMP-014/mulai-cuti").status_code, 404)
+        self.assertEqual(self.c.post("/karyawan/EMP-010/status", data={"status": "aktif"}).status_code, 404)
+        self.assertNotIn("Status karyawan", self.c.get("/absensi").get_data(as_text=True))
+
+    def test_cuti_hari_ini_langsung_berlaku(self):
+        # Catat cuti mulai hari ini lewat form: status langsung cuti
+        self.form("/cuti", karyawan_id="EMP-014", jenis="cuti", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-07")
+        self.c.get("/absensi")
         self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-014'")[0][0], "cuti")
-        c = self.query("SELECT tanggal_mulai, tanggal_selesai FROM cuti WHERE karyawan_id = 'EMP-014'")
-        self.assertEqual([tuple(r) for r in c], [("2026-12-31", "2027-01-07")])
         # Mega tidak lagi ditunjuk untuk tugas SUP
         self.assertNotEqual(self.tugas("crm", "SUP", "T-1").get_json()["karyawan_id"], "EMP-014")
-        # Cuti terencana yang sudah mencakup hari ini dipakai ulang, tidak membuat catatan baru
-        self.form("/cuti", karyawan_id="EMP-016", tanggal_mulai="2026-12-30", tanggal_selesai="2027-01-02")
-        self.form("/karyawan/EMP-016/mulai-cuti")
-        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-016'")[0][0], "cuti")
-        self.assertEqual(self.query("SELECT COUNT(*) FROM cuti WHERE karyawan_id = 'EMP-016'")[0][0], 1)
-        # Mengubah status jadi cuti tanpa catatan cuti (lewat tombol status atau form ubah) ditolak
-        self._flash()
-        self.form("/karyawan/EMP-015/status", status="cuti")
-        self.assertIn("Catat tanggal cuti", self._flash())
-        k = self.query("SELECT * FROM karyawan WHERE karyawan_id = 'EMP-015'")[0]
-        self.form("/karyawan/EMP-015/ubah", nama=k["nama"], divisi_id=k["divisi_id"], jabatan=k["jabatan"], email=k["email"],
-                  tanggal_masuk=k["tanggal_masuk"], gaji_pokok=str(k["gaji_pokok"]), tunjangan=str(k["tunjangan"]), status="cuti")
-        self.assertIn("Catat tanggal cuti", self._flash())
-        self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-015'")[0][0], "aktif")
-        # Yang sudah cuti tidak bisa Mulai cuti lagi
-        self.form("/karyawan/EMP-014/mulai-cuti", tanggal_selesai="2027-01-10")
-        self.assertIn("berstatus cuti", self._flash())
         # KPI menghitung hari cuti dari catatan itu: Mega cuti 31 Des, sisa 22 hari kerja efektif
         self.semua_skor(3)
         self.form("/kpi/2026-12/hitung")
@@ -738,16 +733,15 @@ class UjiHRM(unittest.TestCase):
         self.form("/cuti", karyawan_id="EMP-011", tanggal_mulai="2027-01-04", tanggal_selesai="2027-01-05")
         self.c.get("/karyawan")
         self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-011'")[0][0], "aktif")
-        # Cuti yang tanggalnya sudah tiba: status ikut cuti tanpa menekan Mulai cuti
+        # Cuti yang tanggalnya sudah tiba: status ikut cuti otomatis
         self.form("/cuti", karyawan_id="EMP-011", tanggal_mulai="2026-12-31", tanggal_selesai="2027-01-02")
         self.c.get("/karyawan")
         self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-011'")[0][0], "cuti")
         self.assertEqual(self.tugas("scm", "LIS", "R1").status_code, 400)  # Kartika & Dimas cuti, Jihan manager
-        # Akhiri cuti tetap manual dan tidak dibatalkan lagi oleh sinkron otomatis
-        self.form("/karyawan/EMP-011/status", status="aktif")
+        # Setelah tanggal selesai (cuti 4-5 Jan juga sudah lewat) kembali aktif
+        self.atur(tanggal_hari_ini="2027-01-06")
         self.c.get("/karyawan")
         self.assertEqual(self.query("SELECT status FROM karyawan WHERE karyawan_id = 'EMP-011'")[0][0], "aktif")
-        self.assertEqual(self.tugas("scm", "LIS", "R2").get_json()["karyawan_id"], "EMP-011")
 
     def ajukan_cuti(self, client="scm", **ubah):
         body = {"sumber": "SCM", "id_pegawai": "EMP-011", "jenis_cuti": "tahunan", "tanggal_mulai": "2027-01-11",
@@ -813,10 +807,6 @@ class UjiHRM(unittest.TestCase):
         self.assertIn("sudah ditolak", self._flash())
         self.assertEqual(self.ajukan_cuti(id_pegawai="EMP-013").status_code, 201)  # yang ditolak tidak menghalangi
 
-        # Akhiri cuti menghapus catatan cuti yang mulai hari ini; pengajuan tetap tercatat disetujui
-        self.form("/karyawan/EMP-012/status", status="aktif")
-        self.assertEqual(self.query("SELECT status, cuti_id FROM pengajuan_cuti WHERE id_cuti = 'CUT-0001'")[0][:],
-                         ("disetujui", None))
 
         self.form("/reset")
         self.assertEqual(self.query("SELECT COUNT(*) FROM pengajuan_cuti")[0][0], 0)

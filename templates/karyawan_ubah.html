@@ -21,7 +21,7 @@
     <label>Tunjangan <input name="tunjangan" value="{{ k.tunjangan }}" inputmode="numeric" required></label>
     <label>Status
       <select name="status" {{ 'disabled' if k.status == 'keluar' }}>
-        {% for s in ['aktif', 'cuti', 'keluar'] %}<option {{ 'selected' if s == k.status }}>{{ s }}</option>{% endfor %}
+        {% for s in [k.status] + ([] if k.status == 'keluar' else ['keluar']) %}<option {{ 'selected' if s == k.status }}>{{ s }}</option>{% endfor %}
       </select>
     </label>
     {% if k.status == 'keluar' %}<input type="hidden" name="status" value="keluar">{% endif %}
