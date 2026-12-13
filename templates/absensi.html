@@ -47,7 +47,6 @@
 <div class="kartu rapat">
   <div class="kartu-kepala">
     <h2 class="judul-kartu">{{ ikon('kpi') }} Rekap kehadiran {{ periode }}</h2>
-    <span class="redup kecil">sampai hari ini · tanpa check-in = alpa sejak {{ presensi_mulai }}</span>
   </div>
   <div class="gulir"><table>
     <thead><tr><th>Karyawan</th>{% for c in ['Hadir', 'Terlambat', 'Alpa', 'Izin', 'Sakit', 'Cuti', 'Tidak check-out'] %}<th class="angka">{{ c }}</th>{% endfor %}</tr></thead>
@@ -120,7 +119,7 @@
     </label>
     <label>Mulai <input type="date" name="tanggal_mulai" value="{{ hari_ini }}" required></label>
     <label>Sampai <input type="date" name="tanggal_selesai" value="{{ hari_ini }}" required></label>
-    <label style="grid-column: 1 / -1">Alasan <input name="alasan" placeholder="mis. demam, surat dokter (wajib untuk sakit dan izin)"></label>
+    <label style="grid-column: 1 / -1">Alasan <input name="alasan"></label>
     <div><button>{{ ikon('centang', 16) }} Simpan</button></div>
   </form>
 </div>

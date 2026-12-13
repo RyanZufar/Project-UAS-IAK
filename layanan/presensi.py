@@ -63,7 +63,8 @@ def status_harian(conn, k, awal, akhir):
     presensi = {r["tanggal"]: r for r in conn.execute(
         "SELECT * FROM presensi WHERE karyawan_id = ? AND tanggal BETWEEN ? AND ?", rentang)}
     cuti = conn.execute(
-        """SELECT tanggal_mulai, tanggal_selesai, COALESCE(jenis, 'cuti') AS jenis, keterangan FROM cuti
+        """SELECT tanggal_mulai, tanggal_selesai, COALESCE(jenis, 'cuti') AS jenis,
+                  CASE WHEN sumber = 'seed' THEN NULL ELSE keterangan END AS keterangan FROM cuti
             WHERE karyawan_id = ? AND tanggal_selesai >= ? AND tanggal_mulai <= ?""", rentang).fetchall()
 
     hasil, d = [], awal

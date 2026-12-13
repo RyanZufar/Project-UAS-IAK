@@ -191,7 +191,7 @@ def absensi():
     return render_template("absensi.html", periode=periode, karyawan=svc_karyawan.daftar_karyawan(),
                            cuti=svc_karyawan.daftar_cuti(periode),
                            rekap=svc_presensi.rekap(periode), hadir_hari_ini=svc_presensi.kehadiran_hari_ini(),
-                           atur=svc_presensi.pengaturan(), presensi_mulai=svc_presensi.presensi_mulai().isoformat(),
+                           atur=svc_presensi.pengaturan(),
                            hari_ini=hari_ini().isoformat(),
                            pengajuan=svc_pengajuan.daftar_pengajuan(), jenis_cuti=svc_pengajuan.JENIS_CUTI)
 
