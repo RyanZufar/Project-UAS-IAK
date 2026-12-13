@@ -371,6 +371,34 @@ class UjiHRM(unittest.TestCase):
         self.form("/penggajian/2026-12/kirim")
         self.assertEqual(self.status_kirim()["status_kirim"], "terkirim")
 
+    def test_jabatan_harus_dari_daftar_divisi(self):
+        # Lowongan: jabatan ketik bebas atau milik divisi lain ditolak.
+        self.form("/lowongan", divisi_id="LIS", jabatan="Manajer Lisensi", kuota="1")
+        self.assertIn("tidak tersedia untuk divisi LIS", self._flash())
+        self.form("/lowongan", divisi_id="LIS", jabatan="Support Agent", kuota="1")
+        self.assertIn("tidak tersedia", self._flash())
+        self.assertEqual(self.query("SELECT COUNT(*) FROM lowongan")[0][0], 0)
+        # Tambah karyawan juga diperiksa.
+        self.form("/karyawan", nama="X", divisi_id="ENG", jabatan="Kurator Musik", email="x@contoh.id",
+                  tanggal_masuk="2026-12-01", gaji_pokok="8000000", tunjangan="0")
+        self.assertIn("tidak tersedia untuk divisi ENG", self._flash())
+        # Data lama di luar daftar tetap bisa disimpan selama divisi dan jabatannya tidak diganti.
+        with self.app.app_context():
+            from db import get_db
+            get_db().execute("UPDATE karyawan SET jabatan = 'Backend Dev' WHERE karyawan_id = 'EMP-002'")
+        k = self.query("SELECT * FROM karyawan WHERE karyawan_id = 'EMP-002'")[0]
+        isian = dict(nama=k["nama"], divisi_id="ENG", jabatan="Backend Dev", email=k["email"],
+                     tanggal_masuk=k["tanggal_masuk"], gaji_pokok=str(k["gaji_pokok"]), tunjangan=str(k["tunjangan"]), status="aktif")
+        self.form("/karyawan/EMP-002/ubah", nama="Bagas W", **{x: y for x, y in isian.items() if x != "nama"})
+        self.assertEqual(self.query("SELECT nama FROM karyawan WHERE karyawan_id = 'EMP-002'")[0][0], "Bagas W")
+        self.form("/karyawan/EMP-002/ubah", nama="Bagas W", **{**{x: y for x, y in isian.items() if x != "nama"}, "divisi_id": "SUP"})
+        self.assertIn("tidak tersedia untuk divisi SUP", self._flash())
+        # Form menampilkan pilihan per divisi, bukan isian bebas.
+        halaman = self.c.get("/rekrutmen").get_data(as_text=True)
+        self.assertRegex(halaman, r'<option value="Licensing Manager" data-divisi="LIS"\s*>')
+        self.assertNotIn('<input name="jabatan"', halaman)
+        self.assertIn("Backend Dev (lama)", self.c.get("/karyawan/EMP-002/ubah").get_data(as_text=True))
+
     def test_rekrutmen_sampai_karyawan(self):
         self.form("/lowongan", divisi_id="SUP", jabatan="Support Agent", kuota="1")
         self.form("/pelamar", lowongan_id="LOW-001", nama="Rani", email="rani@contoh.id")
@@ -528,7 +556,7 @@ class UjiHRM(unittest.TestCase):
 
     def test_reset_demo(self):
         self.tugas("scm", "LIS", "R1")
-        self.form("/lowongan", divisi_id="SUP", jabatan="Agent", kuota="1")
+        self.form("/lowongan", divisi_id="SUP", jabatan="Support Agent", kuota="1")
         h_demo = self.token("demo")
         self.assertEqual(self.c.post("/v1/demo/reset", headers=self.token("crm")).status_code, 401)
         self.assertEqual(self.c.post("/v1/demo/reset", headers=h_demo).status_code, 200)

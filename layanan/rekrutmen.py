@@ -2,7 +2,7 @@
 import waktu
 from db import get_db, id_berikutnya, transaksi
 from layanan import GagalLayanan
-from layanan.karyawan import buat_karyawan, uang
+from layanan.karyawan import buat_karyawan, cek_jabatan, uang
 
 TAHAP_BERIKUT = {"melamar": "seleksi", "seleksi": "wawancara", "wawancara": "diterima"}
 
@@ -16,6 +16,7 @@ def buat_lowongan(form):
         raise GagalLayanan(f"Divisi '{divisi}' tidak dikenal")
     if not jabatan:
         raise GagalLayanan("Jabatan wajib diisi")
+    cek_jabatan(divisi, jabatan)
     if not kuota.isdigit() or int(kuota) < 1:
         raise GagalLayanan("Kuota harus bilangan bulat minimal 1")
     with transaksi(conn):
@@ -83,6 +84,8 @@ def jadikan_karyawan(pelamar_id, form):
                 "tanggal_masuk": tanggal_masuk,
                 "gaji_pokok": uang(form.get("gaji_pokok") or "", "gaji pokok", boleh_nol=False),
                 "tunjangan": uang(form.get("tunjangan") or "", "tunjangan")}
+        if data["jabatan"] != low["jabatan"]:
+            cek_jabatan(low["divisi_id"], data["jabatan"])
         kid = buat_karyawan(conn, data, "aktif")
         conn.execute("UPDATE pelamar SET karyawan_id = ? WHERE pelamar_id = ?", (kid, pelamar_id))
         tutup = terisi + 1 >= low["kuota"]

@@ -118,7 +118,7 @@ def beranda():
 @bp.get("/rekrutmen")
 def rekrutmen():
     return render_template("rekrutmen.html", lowongan=svc_rekrutmen.daftar_lowongan(),
-                           divisi=svc_karyawan.daftar_divisi())
+                           divisi=svc_karyawan.daftar_divisi(), jabatan=svc_karyawan.daftar_jabatan())
 
 
 @bp.post("/lowongan")
@@ -151,7 +151,8 @@ def jadikan_karyawan(pelamar_id):
 def karyawan():
     divisi = request.args.get("divisi") or None
     return render_template("karyawan.html", karyawan=svc_karyawan.daftar_karyawan(divisi),
-                           divisi=svc_karyawan.daftar_divisi(), divisi_pilih=divisi)
+                           divisi=svc_karyawan.daftar_divisi(), divisi_pilih=divisi,
+                           jabatan=svc_karyawan.daftar_jabatan())
 
 
 @bp.post("/karyawan")
@@ -165,7 +166,8 @@ def ubah_karyawan_form(karyawan_id):
     k = _jalankan(lambda: svc_karyawan.ambil_karyawan(get_db(), karyawan_id))
     if k is None:
         return redirect(url_for("web.karyawan"))
-    return render_template("karyawan_ubah.html", k=k, divisi=svc_karyawan.daftar_divisi())
+    return render_template("karyawan_ubah.html", k=k, divisi=svc_karyawan.daftar_divisi(),
+                           jabatan=svc_karyawan.daftar_jabatan())
 
 
 @bp.post("/karyawan/<karyawan_id>/ubah")

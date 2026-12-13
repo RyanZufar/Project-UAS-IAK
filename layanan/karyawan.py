@@ -1,5 +1,7 @@
 """Karyawan, divisi, absensi, dan cuti."""
+import json
 from datetime import timedelta
+from pathlib import Path
 
 import waktu
 from db import get_db, id_berikutnya, transaksi
@@ -40,6 +42,27 @@ def daftar_divisi():
     return get_db().execute("SELECT * FROM divisi ORDER BY urutan").fetchall()
 
 
+FILE_JABATAN = Path(__file__).resolve().parent.parent / "jabatan.json"
+
+
+def daftar_jabatan():
+    """Pilihan jabatan per divisi: {"ENG": ["Engineering Manager", ...], ...}. Disimpan di
+    jabatan.json milik HRM (bukan di seed) supaya tetap ada apa pun seed yang dipakai config.json."""
+    with open(FILE_JABATAN, encoding="utf-8") as f:
+        return {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+
+
+def cek_jabatan(divisi_id, jabatan, lama=None):
+    """Jabatan harus salah satu pilihan divisinya. Pengecualian: data lama (divisi dan jabatan
+    tidak diubah) tetap boleh disimpan walau jabatannya di luar daftar."""
+    if lama is not None and (divisi_id, jabatan) == (lama["divisi_id"], lama["jabatan"]):
+        return
+    pilihan = daftar_jabatan().get(divisi_id, [])
+    if jabatan not in pilihan:
+        raise GagalLayanan(f"Jabatan '{jabatan}' tidak tersedia untuk divisi {divisi_id}. "
+                           f"Pilihan: {', '.join(pilihan) or '-'}")
+
+
 def daftar_karyawan(divisi=None):
     sql = """SELECT k.*, d.nama AS nama_divisi FROM karyawan k JOIN divisi d USING (divisi_id)"""
     if divisi:
@@ -54,7 +77,7 @@ def ambil_karyawan(conn, karyawan_id):
     return row
 
 
-def validasi_data_karyawan(conn, form):
+def validasi_data_karyawan(conn, form, lama=None):
     """Memeriksa isian formulir karyawan. Uang harus bilangan bulat rupiah, tidak negatif."""
     data = {k: (form.get(k) or "").strip() for k in
             ("nama", "divisi_id", "jabatan", "email", "tanggal_masuk", "gaji_pokok", "tunjangan")}
@@ -63,6 +86,7 @@ def validasi_data_karyawan(conn, form):
         raise GagalLayanan(f"Isian wajib belum lengkap: {', '.join(kosong)}")
     if not _divisi_ada(conn, data["divisi_id"]):
         raise GagalLayanan(f"Divisi '{data['divisi_id']}' tidak dikenal")
+    cek_jabatan(data["divisi_id"], data["jabatan"], lama)
     if not waktu.tanggal_valid(data["tanggal_masuk"]):
         raise GagalLayanan("Tanggal masuk harus berformat YYYY-MM-DD")
     for k in ("gaji_pokok", "tunjangan"):
@@ -101,7 +125,7 @@ def buat_karyawan(conn, data, status="aktif"):
 
 def ubah_karyawan(karyawan_id, form):
     conn = get_db()
-    data = validasi_data_karyawan(conn, form)
+    data = validasi_data_karyawan(conn, form, ambil_karyawan(conn, karyawan_id))
     status_baru = form.get("status") or ""
     if status_baru not in STATUS_KARYAWAN:
         raise GagalLayanan("Status harus aktif, cuti, atau keluar")

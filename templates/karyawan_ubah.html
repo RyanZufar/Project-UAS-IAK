@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import ikon, lencana, avatar %}
+{% from "_ui.html" import ikon, lencana, avatar, pilih_jabatan %}
 {% block judul %}Ubah data karyawan{% endblock %}
 {% block subjudul %}<a href="{{ url_for('web.karyawan') }}">Karyawan</a> / {{ k.karyawan_id }}{% endblock %}
 {% block isi %}
@@ -14,7 +14,7 @@
     <label>Divisi
       <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}" {{ 'selected' if d.divisi_id == k.divisi_id }}>{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
     </label>
-    <label>Jabatan <input name="jabatan" value="{{ k.jabatan }}" required></label>
+    <label>Jabatan {{ pilih_jabatan(jabatan, k.jabatan, k.divisi_id) }}</label>
     <label>Email <input name="email" type="email" value="{{ k.email }}" required></label>
     <label>Tanggal masuk <input name="tanggal_masuk" type="date" value="{{ k.tanggal_masuk }}" required></label>
     <label>Gaji pokok <input name="gaji_pokok" value="{{ k.gaji_pokok }}" inputmode="numeric" required></label>

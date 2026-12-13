@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import ikon, lencana, avatar, statistik %}
+{% from "_ui.html" import ikon, lencana, avatar, statistik, pilih_jabatan %}
 {% block judul %}Karyawan dan Divisi{% endblock %}
 {% block isi %}
 {% set aktif = karyawan|selectattr('status', 'equalto', 'aktif')|list|length %}
@@ -47,7 +47,7 @@
     <label>Divisi
       <select name="divisi_id" required>{% for d in divisi %}<option value="{{ d.divisi_id }}">{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
     </label>
-    <label>Jabatan <input name="jabatan" required></label>
+    <label>Jabatan {{ pilih_jabatan(jabatan) }}</label>
     <label>Email <input name="email" type="email" required></label>
     <label>Tanggal masuk <input name="tanggal_masuk" type="date" required></label>
     <label>Gaji pokok <input name="gaji_pokok" inputmode="numeric" placeholder="10000000" required></label>

@@ -1,0 +1,10 @@
+{
+  "_catatan": "Pilihan jabatan per divisi untuk form Rekrutmen dan Karyawan (T44). Jabatan berisi kata 'Manager' tidak diberi tugas dari CRM/SCM.",
+  "ENG": ["Engineering Manager", "Backend Engineer", "Mobile Engineer", "Data Engineer", "QA Engineer"],
+  "KUR": ["Lead Kurator", "Kurator Musik"],
+  "LIS": ["Licensing Manager", "Licensing Specialist"],
+  "SUP": ["Support Lead", "Support Agent"],
+  "MKT": ["Marketing Manager", "Growth Specialist"],
+  "FIN": ["Finance Manager", "Accountant"],
+  "HR": ["HR Manager", "HR Generalist"]
+}

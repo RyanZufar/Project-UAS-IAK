@@ -62,3 +62,24 @@
   setInterval(cekKoneksi, 30000);
   setInterval(muatLog, 5000);
 })();
+
+// Pilihan Jabatan mengikuti Divisi yang dipilih di form yang sama.
+(function () {
+  document.querySelectorAll("select.ikut-divisi").forEach(function (jab) {
+    var div = jab.form && jab.form.querySelector("select[name=divisi_id]");
+    if (!div) return;  // divisi tetap (mis. dari lowongan): opsi sudah disaring di server
+    function saring() {
+      var pertama = null;
+      Array.prototype.forEach.call(jab.options, function (o) {
+        var cocok = o.dataset.divisi === div.value;
+        o.hidden = !cocok;
+        o.disabled = !cocok;
+        if (cocok && !pertama) pertama = o;
+      });
+      var kini = jab.options[jab.selectedIndex];
+      if ((!kini || kini.disabled) && pertama) pertama.selected = true;
+    }
+    div.addEventListener("change", saring);
+    saring();
+  });
+})();

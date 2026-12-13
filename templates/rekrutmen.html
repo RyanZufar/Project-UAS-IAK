@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import ikon, lencana, avatar, statistik, kosong %}
+{% from "_ui.html" import ikon, lencana, avatar, statistik, kosong, pilih_jabatan %}
 {% block judul %}Rekrutmen{% endblock %}
 {% block isi %}
 {% set semua = [] %}{% for x in lowongan %}{% set _ = semua.extend(x.pelamar) %}{% endfor %}
@@ -20,7 +20,7 @@
       <label>Divisi
         <select name="divisi_id">{% for d in divisi %}<option value="{{ d.divisi_id }}">{{ d.divisi_id }} · {{ d.nama }}</option>{% endfor %}</select>
       </label>
-      <label>Jabatan <input name="jabatan" placeholder="mis. Support Agent" required></label>
+      <label>Jabatan {{ pilih_jabatan(jabatan) }}</label>
       <label>Kuota <input name="kuota" type="number" min="1" value="1" required></label>
       <div><button>{{ ikon('tambah', 16) }} Buat lowongan</button></div>
     </form>
@@ -84,7 +84,7 @@
               </div>
             {% elif p.tahap == 'diterima' and not p.karyawan_id and x.l.status == 'buka' %}
               <form class="kisi" method="post" action="{{ url_for('web.jadikan_karyawan', pelamar_id=p.pelamar_id) }}" style="grid-template-columns: repeat(auto-fill, minmax(140px, 1fr))">
-                <label>Jabatan <input name="jabatan" value="{{ x.l.jabatan }}"></label>
+                <label>Jabatan {{ pilih_jabatan(jabatan, x.l.jabatan, x.l.divisi_id, x.l.divisi_id) }}</label>
                 <label>Gaji pokok <input name="gaji_pokok" inputmode="numeric" placeholder="7000000" required></label>
                 <label>Tunjangan <input name="tunjangan" inputmode="numeric" placeholder="700000" required></label>
                 <label>Tanggal masuk <input name="tanggal_masuk" type="date"></label>

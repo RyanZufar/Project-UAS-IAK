@@ -62,3 +62,18 @@
   {% if teks %}<div class="kosong-teks">{{ teks }}</div>{% endif %}
 </div>
 {%- endmacro %}
+
+{# Pilihan jabatan. Opsi diberi data-divisi; app.js menyembunyikan opsi divisi lain sesuai pilihan
+   Divisi di form yang sama. Jabatan lama di luar daftar tetap ditampilkan supaya bisa disimpan apa adanya. #}
+{% macro pilih_jabatan(jabatan, terpilih=None, divisi_lama=None, divisi_tetap=None) -%}
+<select name="jabatan" class="ikut-divisi" required>
+  {%- if terpilih and divisi_lama and terpilih not in jabatan.get(divisi_lama, []) %}
+  <option value="{{ terpilih }}" data-divisi="{{ divisi_lama }}" selected>{{ terpilih }} (lama)</option>
+  {%- endif %}
+  {%- for div, daftar in jabatan.items() if not divisi_tetap or div == divisi_tetap %}
+    {%- for j in daftar %}
+  <option value="{{ j }}" data-divisi="{{ div }}" {{ 'selected' if j == terpilih }}>{{ j }}</option>
+    {%- endfor %}
+  {%- endfor %}
+</select>
+{%- endmacro %}
