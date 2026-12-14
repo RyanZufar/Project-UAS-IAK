@@ -85,6 +85,7 @@ def hitung_kpi(periode):
                                f"({contoh}). Simpan nilai atasan dulu.")
 
         conn.execute("DELETE FROM penilaian_kinerja WHERE periode = ?", (periode,))
+        dihitung_pada = waktu.sekarang()
         total_bonus = dinilai = 0
         for k, h in zip(daftar, hasil):
             if h["dinilai"]:
@@ -100,14 +101,11 @@ def hitung_kpi(periode):
                 total_bonus += h["bonus"]
             conn.execute(
                 """INSERT INTO penilaian_kinerja (karyawan_id, periode, dinilai, tugas_dinilai, nilai_t, nilai_k,
-                       nilai_a, nilai_akhir, kategori, persen_bonus, bonus, catatan)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                       nilai_a, nilai_akhir, kategori, persen_bonus, bonus, catatan, dihitung_pada)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (k["karyawan_id"], periode, int(h["dinilai"]), h["tugas_dinilai"], _bulat(h.get("nilai_t")),
                  _bulat(h.get("nilai_k")), h.get("nilai_a"), h.get("nilai_akhir"), h.get("kategori", "tidak_dinilai"),
-                 h.get("persen_bonus", 0), h.get("bonus", 0), h.get("catatan")))
-        conn.execute("""INSERT INTO kpi_periode (periode, dihitung_pada) VALUES (?, ?)
-                        ON CONFLICT (periode) DO UPDATE SET dihitung_pada = excluded.dihitung_pada""",
-                     (periode, waktu.sekarang()))
+                 h.get("persen_bonus", 0), h.get("bonus", 0), h.get("catatan"), dihitung_pada))
         # Hasil Hitung gaji yang belum dikirim dibatalkan supaya tidak memakai bonus lama.
         dibatalkan = conn.execute(
             """DELETE FROM penggajian WHERE periode = ? AND penggajian_id IN
@@ -155,7 +153,8 @@ def _nilai_dasar(conn, k, periode, hari_ini):
 def hasil_kpi(periode):
     conn = get_db()
     return {
-        "dihitung_pada": (conn.execute("SELECT dihitung_pada FROM kpi_periode WHERE periode = ?", (periode,)).fetchone() or [None])[0],
+        "dihitung_pada": conn.execute("SELECT MAX(dihitung_pada) FROM penilaian_kinerja WHERE periode = ?",
+                                      (periode,)).fetchone()[0],
         "baris": conn.execute(
             """SELECT p.*, k.nama, k.divisi_id, k.gaji_pokok FROM penilaian_kinerja p JOIN karyawan k USING (karyawan_id)
                JOIN divisi d USING (divisi_id) WHERE p.periode = ? ORDER BY d.urutan, k.karyawan_id""", (periode,)).fetchall(),

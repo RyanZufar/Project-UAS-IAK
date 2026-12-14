@@ -30,7 +30,7 @@ def hitung_gaji(periode):
         if ada and ada["status_kirim"] != "belum_dikirim":
             raise GagalLayanan(f"Penggajian {ada['penggajian_id']} sudah pernah dikirim ke Keuangan, jadi isinya "
                                "dikunci dan tidak bisa dihitung ulang.")
-        if not conn.execute("SELECT 1 FROM kpi_periode WHERE periode = ?", (periode,)).fetchone():
+        if not conn.execute("SELECT 1 FROM penilaian_kinerja WHERE periode = ? LIMIT 1", (periode,)).fetchone():
             raise GagalLayanan(f"KPI periode {periode} belum dihitung. Hitung KPI dulu.")
         daftar = karyawan_digaji(conn, periode)
         if not daftar:
