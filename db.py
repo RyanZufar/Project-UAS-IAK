@@ -99,11 +99,6 @@ CREATE TABLE IF NOT EXISTS nilai_atasan (
     PRIMARY KEY (karyawan_id, periode)
 );
 
-CREATE TABLE IF NOT EXISTS kpi_periode (
-    periode       TEXT PRIMARY KEY,
-    dihitung_pada TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS penilaian_kinerja (
     karyawan_id   TEXT NOT NULL REFERENCES karyawan(karyawan_id),
     periode       TEXT NOT NULL,
@@ -117,6 +112,7 @@ CREATE TABLE IF NOT EXISTS penilaian_kinerja (
     persen_bonus  INTEGER NOT NULL DEFAULT 0,
     bonus         INTEGER NOT NULL DEFAULT 0,
     catatan       TEXT,
+    dihitung_pada TEXT,
     PRIMARY KEY (karyawan_id, periode)
 );
 
@@ -200,7 +196,7 @@ CREATE TABLE IF NOT EXISTS token (
 # Urutan hapus saat reset (anak dulu baru induk). Tabel token sengaja tidak dihapus.
 TABEL_TRANSAKSI = (
     "pelamar", "lowongan", "detail_penggajian", "antrean_kirim", "penggajian",
-    "penilaian_kinerja", "nilai_atasan", "kpi_periode", "tugas", "absensi", "presensi", "pengajuan_cuti", "cuti", "log_api",
+    "penilaian_kinerja", "nilai_atasan", "tugas", "absensi", "presensi", "pengajuan_cuti", "cuti", "log_api",
     "karyawan", "divisi",
 )
 
@@ -268,11 +264,18 @@ def _tambah_kolom_baru(conn):
     for tabel, kolom in (("lowongan", ("gaji_pokok INTEGER", "deskripsi TEXT")),
                          ("pelamar", ("link_cv TEXT", "sumber TEXT", "catatan TEXT")),
                          ("absensi", ("alasan TEXT", "dicatat_pada TEXT")),
-                         ("cuti", ("sumber TEXT", "jenis TEXT"))):
+                         ("cuti", ("sumber TEXT", "jenis TEXT")),
+                         ("penilaian_kinerja", ("dihitung_pada TEXT",))):
         ada = {r["name"] for r in conn.execute(f"PRAGMA table_info({tabel})")}
         for k in kolom:
             if k.split()[0] not in ada:
                 conn.execute(f"ALTER TABLE {tabel} ADD COLUMN {k}")
+    # Tabel kpi_periode digabung ke penilaian_kinerja: waktu hitungnya dipindahkan dulu, baru tabelnya dibuang.
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'kpi_periode'").fetchone():
+        with transaksi(conn):
+            conn.execute("""UPDATE penilaian_kinerja SET dihitung_pada =
+                                (SELECT k.dihitung_pada FROM kpi_periode k WHERE k.periode = penilaian_kinerja.periode)""")
+            conn.execute("DROP TABLE kpi_periode")
     # Penanda catatan cuti dari data awal (tidak bisa dihapus dari daftar izin/sakit/cuti).
     conn.execute("UPDATE cuti SET sumber = 'seed' WHERE sumber IS NULL AND keterangan = 'Cuti (dari data awal)'")
     # Jenis catatan cuti (izin / sakit / cuti). Data lama: ikuti jenis pengajuan SCM bila ada, selain itu cuti.
