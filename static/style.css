@@ -417,9 +417,6 @@ select.kecil { padding: 5px 8px; font-size: 12.5px; border-radius: var(--radius-
 .tombol.bahaya-solid:hover, button.bahaya-solid:hover {
   background: #991B1B; border-color: #991B1B;
 }
-/* Fallback kelas .ungu jika masih dipakai halaman lain: diarahkan ke 1 warna aksen emerald */
-.tombol.ungu, button.ungu { background: var(--utama); border-color: var(--utama); color: #FFFFFF; }
-.tombol.ungu:hover, button.ungu:hover { background: var(--utama-tua); border-color: var(--utama-tua); }
 .tombol.kecil, button.kecil { padding: 5px 10px; font-size: 12.5px; gap: 6px; }
 .tombol.penuh, button.penuh { width: 100%; }
 .tombol.hantu-terang, button.hantu-terang {
@@ -471,7 +468,6 @@ button:disabled, button:disabled:hover {
 /* ===== Batang dan progres (solid 1 aksen, tanpa gradient) ===== */
 .batang { height: 6px; background: #E5EAF0; border-radius: 3px; overflow: hidden; min-width: 70px; }
 .batang > span { display: block; height: 100%; border-radius: 3px; background: var(--utama); }
-.batang.ungu > span { background: var(--utama); }
 .batang.kuning > span { background: var(--kuning); }
 .batang.merah > span { background: var(--merah); }
 .nilai-batang { display: flex; align-items: center; gap: 10px; min-width: 150px; }
@@ -617,7 +613,7 @@ details.log[open] summary { border-bottom: 1px solid var(--garis); }
   .pengguna { border-top: 0; padding-top: 0; }
 }
 
-/* ===== Tambahan untuk fitur baru di main (Portal Absen, Karir, form izin/sakit/cuti) ===== */
+/* ===== Form lowongan dan izin/sakit/cuti ===== */
 textarea { resize: vertical; line-height: 1.5; }
 form.tumpuk { display: flex; flex-direction: column; gap: 14px; }
 .form-grid-lowongan-baru { display: grid; grid-template-columns: 1.2fr 1.4fr 92px 1fr; gap: 12px; }
@@ -698,10 +694,7 @@ button.polos-abu:hover { background: var(--permukaan-halus); border-color: var(-
 }
 @media (max-width: 760px) { .karir-detail { grid-template-columns: 1fr; } }
 
-/* ===================================================================
-   Palet warna: sidebar gelap, konten netral, satu warna merek
-   (ditaruh di akhir supaya menimpa aturan netral di atas)
-   =================================================================== */
+/* ===== Palet warna: sidebar gelap, konten netral, satu warna merek ===== */
 
 /* Sidebar gelap */
 .sisi { background: var(--sisi); border-right-color: var(--sisi); color: var(--sisi-teks); }
